@@ -6,6 +6,8 @@ import json
 import re
 import sqlite3
 import subprocess
+import threading
+import time
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -17,6 +19,7 @@ import httpx
 
 import app
 import entry
+from telescope_core.models import SearchIn
 from telescope_core.providers import HttpxAIGateway, ProviderError
 
 
@@ -861,6 +864,50 @@ class ApiContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(newest.json()["items"][0]["sent_at"], newest.json()["items"][-1]["sent_at"])
         self.assertLess(oldest.json()["items"][0]["sent_at"], oldest.json()["items"][-1]["sent_at"])
 
+    async def test_slow_search_does_not_block_other_requests(self) -> None:
+        await self.seed_archive()
+        service = self.application.state.service
+        original_search = service.store.search
+        search_threads: list[int] = []
+
+        def slow_search(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            search_threads.append(threading.get_ident())
+            time.sleep(0.6)
+            return original_search(*args, **kwargs)
+
+        finished: dict[str, float] = {}
+
+        async def timed(name: str, method: str, path: str, **kwargs: Any) -> httpx.Response:
+            response = await self.request(method, path, **kwargs)
+            finished[name] = time.perf_counter()
+            return response
+
+        with patch.object(service.store, "search", side_effect=slow_search):
+            search_task = asyncio.create_task(timed("search", "POST", "/api/search", json={"query": "", "limit": 5}))
+            await asyncio.sleep(0.1)
+            status = await timed("status", "GET", "/api/sync")
+            search = await search_task
+        self.assertEqual(status.status_code, 200, status.text)
+        self.assertEqual(search.status_code, 200, search.text)
+        self.assertEqual(len(search_threads), 1)
+        self.assertNotEqual(search_threads[0], threading.get_ident())
+        self.assertLess(finished["status"], finished["search"])
+
+    async def test_search_counts_refresh_after_archive_writes(self) -> None:
+        await self.seed_archive()
+        store = self.application.state.service.store
+        first = store.search(SearchIn(limit=5))
+        self.assertEqual(store.search(SearchIn(limit=5))["total"], first["total"])
+        with store.transaction() as db:
+            channel_id = db.execute("SELECT id FROM channels LIMIT 1").fetchone()[0]
+            db.execute(
+                "INSERT INTO messages(channel_id,telegram_id,sent_at,text,media_type) VALUES(?,?,?,?,?)",
+                (channel_id, 990001, "2026-12-01T00:00:00+00:00", "count cache probe", "text"),
+            )
+        second = store.search(SearchIn(limit=5))
+        self.assertEqual(second["total"], first["total"] + 1)
+        self.assertEqual(second["items"][0]["text"], "count cache probe")
+
     async def test_search_preserves_contiguous_chinese_latin_body_text(self) -> None:
         self.telegram.messages[101].append(
             {
@@ -1687,6 +1734,9 @@ class MigrationTests(unittest.TestCase):
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM bookmarks").fetchone()[0], 1)
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM scanned_dialogs").fetchone()[0], 1)
                 self.assertEqual(db.execute("SELECT tag FROM local_tags").fetchone()[0], "#kept")
+                indexes = {row[1] for row in db.execute("PRAGMA index_list(messages)")}
+                self.assertIn("messages_sent_order_idx", indexes)
+                self.assertEqual(db.execute("PRAGMA journal_mode").fetchone()[0].lower(), "wal")
             finally:
                 db.close()
 

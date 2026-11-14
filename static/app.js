@@ -4,6 +4,8 @@
   const REQUEST_TIMEOUT = 7000;
   const TELEGRAM_AUTH_TIMEOUT = 45000;
   const MODEL_TIMEOUT = 20000;
+  // Archive searches can legitimately take seconds on large archives; they are cancellable.
+  const SEARCH_TIMEOUT = 30000;
   const READ_RETRIES = 2;
   const STORAGE_KEY = 'telescope.ui-state';
   const RAIL_STORAGE_KEY = 'telescope.rail-collapsed';
@@ -924,7 +926,7 @@
   async function loadSaved() {
     const target = $('#saved-results'); target.innerHTML = loadingMarkup('正在读取收藏…');
     try {
-      const data = await request('/api/search', { method: 'POST', safeRead: true, body: JSON.stringify({ bookmarked_only: true, media_types: [], limit: 200, offset: 0 }), validate: isRecord });
+      const data = await request('/api/search', { method: 'POST', safeRead: true, body: JSON.stringify({ bookmarked_only: true, media_types: [], limit: 200, offset: 0 }), timeout: SEARCH_TIMEOUT, validate: isRecord });
       const items = Array.isArray(data.items) ? data.items : [];
       items.forEach((item) => state.itemsById.set(String(item.id), item)); renderMessages(target, items);
       $('#saved-count').textContent = numberText(data.total ?? items.length, '0') + ' 条收藏';
@@ -1136,7 +1138,7 @@
     if (reset) $('#results').innerHTML = loadingMarkup('正在读取本地档案…');
     try {
       const path = natural ? '/api/ai/search' : '/api/search';
-      const data = await request(path, { method: 'POST', safeRead: !natural, body: JSON.stringify(searchPayload(state.page.offset, natural)), controller, validate: (body) => isRecord(body) && Array.isArray(body.items) });
+      const data = await request(path, { method: 'POST', safeRead: !natural, body: JSON.stringify(searchPayload(state.page.offset, natural)), controller, timeout: natural ? SEARCH_TIMEOUT + MODEL_TIMEOUT : SEARCH_TIMEOUT, validate: (body) => isRecord(body) && Array.isArray(body.items) });
       if (sequence !== state.searchSequence) return;
       const items = data.items; const previousOffset = state.page.offset;
       renderMessages($('#results'), items, !reset);

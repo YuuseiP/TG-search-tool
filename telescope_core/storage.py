@@ -230,7 +230,30 @@ CREATE INDEX IF NOT EXISTS sync_jobs_fingerprint_idx
   ON sync_jobs(fingerprint, updated_at DESC);
 CREATE INDEX IF NOT EXISTS messages_album_group_idx
   ON messages(channel_id, grouped_id, id);
+CREATE INDEX IF NOT EXISTS messages_sent_order_idx
+  ON messages(sent_at, id);
 """
+
+# One message per Telegram album: the first member with text, else the first member.
+ALBUM_REPRESENTATIVE_SQL = (
+    "(m.grouped_id IS NULL OR m.id=(SELECT COALESCE(MIN(CASE WHEN a.text<>'' THEN a.id END),MIN(a.id)) "
+    "FROM messages a WHERE a.channel_id=m.channel_id AND a.grouped_id=m.grouped_id))"
+)
+# Repeated advertisements: only the newest copy per (channel, fingerprint) stays visible.
+# The correlated form lets ordered page queries stop early; the set form is cheaper for full counts.
+AD_LATEST_CORRELATED_SQL = (
+    "(m.ad_fingerprint='' OR NOT EXISTS (SELECT 1 FROM messages newer WHERE newer.channel_id=m.channel_id "
+    "AND newer.ad_fingerprint=m.ad_fingerprint AND (newer.sent_at>m.sent_at OR (newer.sent_at=m.sent_at AND newer.id>m.id))))"
+)
+AD_LATEST_CTE_SQL = (
+    "WITH ad_latest AS (SELECT id FROM (SELECT id,ROW_NUMBER() OVER (PARTITION BY channel_id,ad_fingerprint "
+    "ORDER BY sent_at DESC,id DESC) AS rn FROM messages WHERE ad_fingerprint<>'') WHERE rn=1) "
+)
+AD_LATEST_SET_SQL = "(m.ad_fingerprint='' OR m.id IN (SELECT id FROM ad_latest))"
+SEARCH_COUNT_CACHE_SIZE = 64
+# Upper bound of rows an ordered index walk may visit before a filtered sort is cheaper.
+ORDERED_SCAN_ROW_BUDGET = 40000
+
 
 
 class Storage:
@@ -242,6 +265,9 @@ class Storage:
         self.config_path = self.root / "config.json"
         self._lock = threading.RLock()
         self._initialized = False
+        # Bumped after every committed write so cached search counts never go stale.
+        self._write_generation = 0
+        self._count_cache: dict[tuple[Any, ...], tuple[int, int]] = {}
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.db_path, timeout=10, check_same_thread=False)
@@ -292,12 +318,56 @@ class Storage:
             db = self._connect()
             try:
                 yield db
+                wrote = db.total_changes > 0
                 db.commit()
+                if wrote:
+                    self._write_generation += 1
             except Exception:
                 db.rollback()
                 raise
             finally:
                 db.close()
+
+    @contextmanager
+    def read_transaction(self) -> Iterator[sqlite3.Connection]:
+        """A read-only snapshot that never takes the write lock.
+
+        With WAL enabled, long searches running in a worker thread neither wait
+        for nor block the sync writer, so the event loop stays responsive.
+        """
+
+        self.initialize()
+        db = self._connect()
+        try:
+            db.execute("PRAGMA query_only = ON")
+            db.execute("BEGIN")
+            yield db
+        finally:
+            try:
+                db.rollback()
+            finally:
+                db.close()
+
+    def _data_stamp(self) -> tuple[int, ...]:
+        """File stamps that also change when another process writes the archive."""
+
+        stamp: list[int] = []
+        for path in (self.db_path, self.db_path.with_name(self.db_path.name + "-wal")):
+            try:
+                info = path.stat()
+            except OSError:
+                stamp.extend((0, 0))
+            else:
+                stamp.extend((info.st_mtime_ns, info.st_size))
+        return tuple(stamp)
+
+    @staticmethod
+    def _enable_wal(db: sqlite3.Connection) -> None:
+        try:
+            db.execute("PRAGMA journal_mode = WAL")
+        except sqlite3.OperationalError:
+            # Another process holds the database; the next start will switch modes.
+            pass
 
     def initialize(self) -> None:
         if self._initialized and self.db_path.exists():
@@ -315,6 +385,7 @@ class Storage:
                     if self._has_current_schema(db):
                         self._reconcile_full_history_flags(db)
                         db.commit()
+                        self._enable_wal(db)
                         self._initialized = True
                         return
                 finally:
@@ -340,6 +411,7 @@ class Storage:
                     if not has_tag_metadata:
                         self._rebuild_tags(db)
                     db.commit()
+                    self._enable_wal(db)
                     self._initialized = True
                 finally:
                     db.close()
@@ -363,7 +435,7 @@ class Storage:
             if not expected.issubset(actual):
                 return False
         indexes = {str(row[1]) for row in db.execute("PRAGMA index_list(messages)")}
-        if "messages_album_group_idx" not in indexes:
+        if not {"messages_album_group_idx", "messages_sent_order_idx"}.issubset(indexes):
             return False
         metadata = db.execute("SELECT 1 FROM tag_dictionary_meta WHERE id=1").fetchone()
         if not metadata:
@@ -838,6 +910,27 @@ class Storage:
         ad_keywords: list[str] | None = None,
         literal_text_fallback: bool = False,
     ) -> tuple[str, list[Any]]:
+        base_where, base_params, ad_where, ad_params = self._search_filters(
+            payload, ad_keywords=ad_keywords, literal_text_fallback=literal_text_fallback
+        )
+        if not ad_where:
+            return base_where, base_params
+        return f"{base_where} AND {ad_where}", [*base_params, *ad_params]
+
+    def _search_filters(
+        self,
+        payload: SearchIn,
+        *,
+        ad_keywords: list[str] | None = None,
+        literal_text_fallback: bool = False,
+        ad_set_form: bool = False,
+    ) -> tuple[str, list[Any], str, list[Any]]:
+        """Return (base filters, params, advertisement filters, params).
+
+        The advertisement part is empty when hidden ads are included; keeping it
+        separate lets one count pass produce both the visible and baseline totals.
+        """
+
         where = ["1=1"]
         params: list[Any] = []
         if payload.channel_ids:
@@ -882,45 +975,85 @@ class Storage:
             else:
                 where.append("m.id IN (SELECT rowid FROM message_search WHERE message_search MATCH ?)")
                 params.append(fts)
+        ad_where: list[str] = []
+        ad_params: list[Any] = []
         if not payload.include_hidden_ads:
-            where.append("(m.ad_fingerprint='' OR NOT EXISTS (SELECT 1 FROM messages newer WHERE newer.channel_id=m.channel_id AND newer.ad_fingerprint=m.ad_fingerprint AND (newer.sent_at>m.sent_at OR (newer.sent_at=m.sent_at AND newer.id>m.id))))")
+            ad_where.append(AD_LATEST_SET_SQL if ad_set_form else AD_LATEST_CORRELATED_SQL)
             for keyword in ad_keywords or []:
-                where.append("instr(lower(m.text), lower(?))=0")
-                params.append(keyword)
-        return " AND ".join(where), params
+                ad_where.append("instr(lower(m.text), lower(?))=0")
+                ad_params.append(keyword)
+        return " AND ".join(where), params, " AND ".join(ad_where), ad_params
+
+    def _search_counts(
+        self,
+        db: sqlite3.Connection,
+        payload: SearchIn,
+        *,
+        ad_keywords: list[str] | None,
+        literal_text_fallback: bool,
+        generation: tuple[Any, ...],
+    ) -> tuple[int, int]:
+        """Return (visible total, total including hidden ads) in a single scan."""
+
+        base_where, base_params, ad_where, ad_params = self._search_filters(
+            payload, ad_keywords=ad_keywords, literal_text_fallback=literal_text_fallback, ad_set_form=True
+        )
+        cache_key = (generation, base_where, tuple(base_params), ad_where, tuple(ad_params))
+        cached = self._count_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        if ad_where:
+            row = db.execute(
+                f"{AD_LATEST_CTE_SQL}SELECT COUNT(*),COALESCE(SUM(CASE WHEN {ad_where} THEN 1 ELSE 0 END),0) "
+                f"FROM messages m WHERE {base_where} AND {ALBUM_REPRESENTATIVE_SQL}",
+                [*ad_params, *base_params],
+            ).fetchone()
+            result = (int(row[1]), int(row[0]))
+        else:
+            total = int(db.execute(
+                f"SELECT COUNT(*) FROM messages m WHERE {base_where} AND {ALBUM_REPRESENTATIVE_SQL}", base_params
+            ).fetchone()[0])
+            result = (total, total)
+        if len(self._count_cache) >= SEARCH_COUNT_CACHE_SIZE:
+            self._count_cache.clear()
+        self._count_cache[cache_key] = result
+        return result
 
     def search(self, payload: SearchIn, *, ad_keywords: list[str] | None = None) -> dict[str, Any]:
-        where, params = self._search_parts(payload, ad_keywords=ad_keywords)
-        album_cte = (
-            "WITH album_representatives AS ("
-            "SELECT channel_id,grouped_id,MIN(CASE WHEN text<>'' THEN id END) AS text_id,MIN(id) AS first_id "
-            "FROM messages WHERE grouped_id IS NOT NULL GROUP BY channel_id,grouped_id"
-            ") "
-        )
-        album_join = " LEFT JOIN album_representatives ar ON ar.channel_id=m.channel_id AND ar.grouped_id=m.grouped_id "
-        album_where = " AND (m.grouped_id IS NULL OR m.id=COALESCE(ar.text_id,ar.first_id))"
-        with self.transaction() as db:
-            total = int(db.execute(
-                f"{album_cte}SELECT COUNT(*) FROM messages m{album_join}WHERE {where}{album_where}", params
-            ).fetchone()[0])
+        """Blocking search; callers on the event loop must run it in a worker thread."""
+
         text_query = TAG_RE.sub(" ", payload.query or "")
-        literal_text_fallback = bool(self._fts_expression(text_query)) and total == 0
-        if literal_text_fallback:
-            where, params = self._search_parts(
-                payload, ad_keywords=ad_keywords, literal_text_fallback=True
+        has_fts = bool(self._fts_expression(text_query))
+        order = "ASC" if payload.sort_order == "asc" else "DESC"
+        with self.read_transaction() as db:
+            generation = (self._write_generation, *self._data_stamp())
+            total, baseline = self._search_counts(
+                db, payload, ad_keywords=ad_keywords, literal_text_fallback=False, generation=generation
             )
-            with self.transaction() as db:
-                total = int(db.execute(
-                    f"{album_cte}SELECT COUNT(*) FROM messages m{album_join}WHERE {where}{album_where}", params
-                ).fetchone()[0])
-        with self.transaction() as db:
-            rows = db.execute(
-                album_cte + "SELECT m.*,c.title AS channel_title,c.username AS channel_username,c.kind AS channel_kind,"
-                "CASE WHEN b.message_id IS NULL THEN 0 ELSE 1 END AS bookmarked "
-                f"FROM messages m JOIN channels c ON c.id=m.channel_id LEFT JOIN bookmarks b ON b.message_id=m.id{album_join}WHERE {where}{album_where} "
-                f"ORDER BY m.sent_at {'ASC' if payload.sort_order == 'asc' else 'DESC'},m.id {'ASC' if payload.sort_order == 'asc' else 'DESC'} LIMIT ? OFFSET ?",
-                [*params, payload.limit, payload.offset],
-            ).fetchall()
+            literal_text_fallback = has_fts and total == 0
+            if literal_text_fallback:
+                total, baseline = self._search_counts(
+                    db, payload, ad_keywords=ad_keywords, literal_text_fallback=True, generation=generation
+                )
+            rows: list[sqlite3.Row] = []
+            if payload.offset < total:
+                where, params = self._search_parts(
+                    payload, ad_keywords=ad_keywords, literal_text_fallback=literal_text_fallback
+                )
+                # SQLite has no statistics about how selective the filters are, so
+                # it may sort every match. When matches are dense, walking the time
+                # index reaches the requested page after only a few rows.
+                message_count = int(db.execute("SELECT COUNT(*) FROM messages").fetchone()[0])
+                expected_scan = (payload.offset + payload.limit) * message_count / max(total, 1)
+                index_hint = " INDEXED BY messages_sent_order_idx" if expected_scan <= ORDERED_SCAN_ROW_BUDGET else ""
+                rows = db.execute(
+                    "SELECT m.*,c.title AS channel_title,c.username AS channel_username,c.kind AS channel_kind,"
+                    "CASE WHEN b.message_id IS NULL THEN 0 ELSE 1 END AS bookmarked "
+                    f"FROM messages m{index_hint} JOIN channels c ON c.id=m.channel_id LEFT JOIN bookmarks b ON b.message_id=m.id "
+                    f"WHERE {where} AND {ALBUM_REPRESENTATIVE_SQL} "
+                    f"ORDER BY m.sent_at {order},m.id {order} LIMIT ? OFFSET ?",
+                    [*params, payload.limit, payload.offset],
+                ).fetchall()
         items: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
@@ -935,15 +1068,7 @@ class Storage:
             if not item["search_reasons"]:
                 item["search_reasons"].append("filter match")
             items.append(item)
-        hidden_total = 0
-        if not payload.include_hidden_ads:
-            unfiltered = SearchIn.model_validate({**payload.model_dump(), "include_hidden_ads": True})
-            visible_where, visible_params = self._search_parts(
-                unfiltered, literal_text_fallback=literal_text_fallback
-            )
-            with self.transaction() as db:
-                baseline = int(db.execute(f"{album_cte}SELECT COUNT(*) FROM messages m{album_join}WHERE {visible_where}{album_where}", visible_params).fetchone()[0])
-            hidden_total = max(0, baseline - total)
+        hidden_total = 0 if payload.include_hidden_ads else max(0, baseline - total)
         return {"items": items, "total": total, "hidden_ad_count": hidden_total}
 
     def message_media(self, message_id: int) -> dict[str, Any]:

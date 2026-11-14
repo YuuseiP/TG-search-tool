@@ -758,7 +758,7 @@ class TeleScopeService:
             raise ApiError(404, "Indexed source not found.") from error
 
     async def search(self, payload: SearchIn) -> dict[str, Any]:
-        return self.store.search(payload, ad_keywords=self.ad_filter_settings()["keywords"])
+        return await asyncio.to_thread(self.store.search, payload, ad_keywords=self.ad_filter_settings()["keywords"])
 
     def ad_filter_settings(self) -> dict[str, Any]:
         raw = self.store.load_config().get("ad_filters", {})
@@ -917,14 +917,14 @@ class TeleScopeService:
         # not an FTS WHERE condition. This keeps valid tag candidates visible.
         search_data.update({"query": "", "selected_tags": ranked_tags})
         search_payload = SearchIn.model_validate(search_data)
-        initial = self.store.search(search_payload, ad_keywords=self.ad_filter_settings()["keywords"])
+        initial = await asyncio.to_thread(self.store.search, search_payload, ad_keywords=self.ad_filter_settings()["keywords"])
         effective = list(ranked_tags)
         steps: list[dict[str, Any]] = []
         current = initial
         while effective and current["total"] < payload.minimum_results:
             removed = effective.pop()
             search_data["selected_tags"] = effective
-            current = self.store.search(SearchIn.model_validate(search_data), ad_keywords=self.ad_filter_settings()["keywords"])
+            current = await asyncio.to_thread(self.store.search, SearchIn.model_validate(search_data), ad_keywords=self.ad_filter_settings()["keywords"])
             steps.append({
                 "removed_tag": removed, "tag": removed, "remaining_tags": list(effective),
                 "count": current["total"], "total": current["total"],
