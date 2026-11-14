@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172225">
+  <meta name="theme-color" content="#f5f5f7">
   <title>TeleScope | 本地消息档案</title>
   <script>
     (() => {
@@ -16,7 +16,7 @@
       } catch (_) { /* Theme preference is optional. */ }
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=20260828-theme">
+  <link rel="stylesheet" href="/static/style.css?v=20261114-motion">
 </head>
 <body>
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
@@ -33,6 +33,9 @@
     <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></symbol>
     <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2m16.2-6.2-1.4 1.4M6.7 17.3l-1.4 1.4m0-12.9 1.4 1.4m10.2 10.2 1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></symbol>
     <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20 15.2A8.6 8.6 0 0 1 8.8 4 8.6 8.6 0 1 0 20 15.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24"><path d="M12 3.5 3.5 8 12 12.5 20.5 8 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+    <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"></circle><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"></circle></symbol>
+    <symbol id="icon-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
   </svg>
 
   <div class="app-shell">
@@ -44,11 +47,11 @@
         </div>
         <button class="icon-button rail-collapse" id="rail-collapse" type="button" aria-label="收起导航" title="收起导航" aria-expanded="true"><svg class="icon"><use href="#icon-chevron"></use></svg></button><button class="icon-button rail-close" id="rail-close" type="button" aria-label="关闭导航" title="关闭导航"><svg class="icon"><use href="#icon-close"></use></svg></button>
         <nav class="primary-nav" aria-label="主导航">
-          <button class="nav-item active" type="button" data-view="search" aria-current="page"><span class="nav-index">01</span><span class="nav-copy"><b>Search</b><small>搜索档案</small></span></button>
-          <button class="nav-item" type="button" data-view="saved"><span class="nav-index">02</span><span class="nav-copy"><b>Saved</b><small>收藏消息</small></span></button>
-          <button class="nav-item" type="button" data-view="groups"><span class="nav-index">03</span><span class="nav-copy"><b>Search Groups</b><small>维护搜索范围</small></span></button>
-          <button class="nav-item" type="button" data-view="sources"><span class="nav-index">04</span><span class="nav-copy"><b>Sources / Sync</b><small>来源与同步</small></span></button>
-          <button class="nav-item" type="button" data-view="settings"><span class="nav-index">05</span><span class="nav-copy"><b>Settings</b><small>连接设置</small></span></button>
+          <button class="nav-item active" type="button" data-view="search" aria-current="page"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-search"></use></svg></span><span class="nav-copy"><b>Search</b><small>搜索档案</small></span></button>
+          <button class="nav-item" type="button" data-view="saved"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-bookmark"></use></svg></span><span class="nav-copy"><b>Saved</b><small>收藏消息</small></span></button>
+          <button class="nav-item" type="button" data-view="groups"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-layers"></use></svg></span><span class="nav-copy"><b>Search Groups</b><small>维护搜索范围</small></span></button>
+          <button class="nav-item" type="button" data-view="sources"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-refresh"></use></svg></span><span class="nav-copy"><b>Sources / Sync</b><small>来源与同步</small></span></button>
+          <button class="nav-item" type="button" data-view="settings"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-sliders"></use></svg></span><span class="nav-copy"><b>Settings</b><small>连接设置</small></span></button>
         </nav>
       </div>
       <div class="rail-bottom">
@@ -82,7 +85,7 @@
             <form class="command-bar" id="search-form">
               <div class="command-line">
                 <label class="sr-only" for="query">搜索词</label>
-                <input id="query" name="query" type="search" autocomplete="off" maxlength="500" placeholder="关键词、#标签、&quot;精确短语&quot;，或用 AND/OR（&amp;/|）组合…">
+                <div class="query-field"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><input id="query" name="query" type="search" autocomplete="off" maxlength="500" placeholder="关键词、#标签、&quot;精确短语&quot;，或用 AND/OR（&amp;/|）组合…"><kbd class="kbd" title="按 / 或 Ctrl+K 快速聚焦">/</kbd></div>
                 <button class="button button-primary" id="search-button" type="submit"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span>提交搜索</span></button>
                 <button class="icon-button cancel-button hidden" id="cancel-search" type="button" aria-label="取消搜索" title="取消搜索"><svg class="icon"><use href="#icon-stop"></use></svg></button>
               </div>
@@ -118,7 +121,7 @@
             </div>
 
             <div class="results-head">
-              <div><strong id="result-count">正在读取档案…</strong><span id="result-context" class="muted-text"></span></div>
+              <div><strong id="result-count" data-countup>正在读取档案…</strong><span id="result-context" class="muted-text"></span></div>
               <span id="result-page" class="muted-text"></span>
             </div>
             <div class="results" id="results" aria-live="polite" aria-busy="false"></div>
@@ -126,7 +129,7 @@
           </div>
 
           <aside class="tag-console" aria-labelledby="tag-console-heading">
-            <div class="panel-heading"><div><p class="section-code">TAG INTELLIGENCE</p><h2 id="tag-console-heading">本地标签字典</h2></div><span class="panel-count" id="tag-dictionary-count">0</span></div>
+            <div class="panel-heading"><div><p class="section-code">TAG INTELLIGENCE</p><h2 id="tag-console-heading">本地标签字典</h2></div><span class="panel-count" id="tag-dictionary-count" data-countup>0</span></div>
             <label class="field-inline" for="tag-filter"><span>过滤字典</span><input id="tag-filter" type="search" autocomplete="off" placeholder="#tag"></label>
             <div class="tag-dictionary" id="tag-dictionary" role="list" aria-label="完整本地标签字典"></div>
             <p class="panel-status" id="tag-dictionary-status">正在读取本地标签…</p>
@@ -134,11 +137,11 @@
             <div class="tag-analysis" aria-live="polite">
               <div class="panel-heading compact"><h3>搜索标签分析</h3><span id="tag-analysis-state" class="muted-text">尚未提交</span></div>
               <div class="metric-grid">
-                <div class="metric"><span>Ranked tags</span><strong id="ranked-count">0</strong></div>
-                <div class="metric"><span>Effective tags</span><strong id="effective-count">0</strong></div>
+                <div class="metric"><span>Ranked tags</span><strong id="ranked-count" data-countup>0</strong></div>
+                <div class="metric"><span>Effective tags</span><strong id="effective-count" data-countup>0</strong></div>
                 <label class="metric metric-input" for="minimum-results"><span>Minimum results</span><input id="minimum-results" type="number" min="1" max="200" value="12" inputmode="numeric"></label>
-                <div class="metric"><span>Initial count</span><strong id="initial-count">—</strong></div>
-                <div class="metric"><span>Final count</span><strong id="final-count">—</strong></div>
+                <div class="metric"><span>Initial count</span><strong id="initial-count" data-countup>—</strong></div>
+                <div class="metric"><span>Final count</span><strong id="final-count" data-countup>—</strong></div>
               </div>
               <div class="tag-group"><div class="tag-group-heading"><h3>Ranked tags</h3><span class="muted-text">相关度顺序</span></div><div class="tag-chips" id="ranked-tags"></div></div>
               <div class="tag-group"><div class="tag-group-heading"><h3>Effective tags</h3><button class="text-button" id="clear-effective-tags" type="button">清空</button></div><div class="tag-chips editable" id="effective-tags"></div><button class="button button-secondary apply-tags" id="apply-tags" type="button">应用标签并搜索</button></div>
@@ -150,28 +153,28 @@
 
       <section class="view" id="saved-view" aria-labelledby="saved-heading">
         <div class="view-heading"><div><p class="section-code">ARCHIVE / 02</p><h2 id="saved-heading">Saved</h2></div><button class="icon-button" id="refresh-saved" type="button" aria-label="刷新收藏" title="刷新收藏"><svg class="icon"><use href="#icon-refresh"></use></svg></button></div>
-        <div class="section-intro"><p>只显示已收藏的本地消息，原消息链接保持可用。</p><strong id="saved-count">正在读取…</strong></div>
+        <div class="section-intro"><p>只显示已收藏的本地消息，原消息链接保持可用。</p><strong id="saved-count" data-countup>正在读取…</strong></div>
         <div class="results" id="saved-results" aria-live="polite"></div>
       </section>
 
       <section class="view" id="groups-view" aria-labelledby="groups-heading">
         <div class="view-heading"><div><p class="section-code">ARCHIVE / 03</p><h2 id="groups-heading">搜索分组</h2></div><button class="button button-secondary" id="new-search-group" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>新建分组</span></button></div>
         <div class="section-intro"><p>从已索引频道创建固定搜索范围；组内成员可随时增删。</p><span id="search-group-status" class="status-copy" aria-live="polite"></span></div>
-        <div class="group-workspace"><aside class="group-list-panel" aria-label="搜索分组列表"><div class="panel-heading compact"><h3>已有分组</h3><span id="search-group-count" class="panel-count">0</span></div><div id="search-group-list" class="group-list"></div></aside><section class="group-editor" aria-labelledby="group-editor-heading"><div class="panel-heading"><div><p class="section-code">SEARCH SCOPE</p><h3 id="group-editor-heading">新建分组</h3></div><button class="text-button" id="use-group-for-search" type="button" disabled>用于搜索</button></div><form id="search-group-editor-form"><label class="group-name-field">分组名称<input id="search-group-name" name="name" maxlength="48" required placeholder="例如：常用 ACG 来源"></label><div class="group-editor-heading"><span>已索引频道</span><strong id="group-editor-selection">0 已选</strong></div><div id="group-editor-channels" class="group-channel-list"></div><div class="group-editor-actions"><button class="button button-primary" type="submit"><span id="save-search-group-label">创建分组</span></button><button class="button button-ghost" id="delete-editor-group" type="button" disabled>删除分组</button></div></form></section></div>
+        <div class="group-workspace"><aside class="group-list-panel" aria-label="搜索分组列表"><div class="panel-heading compact"><h3>已有分组</h3><span id="search-group-count" data-countup class="panel-count">0</span></div><div id="search-group-list" class="group-list"></div></aside><section class="group-editor" aria-labelledby="group-editor-heading"><div class="panel-heading"><div><p class="section-code">SEARCH SCOPE</p><h3 id="group-editor-heading">新建分组</h3></div><button class="text-button" id="use-group-for-search" type="button" disabled>用于搜索</button></div><form id="search-group-editor-form"><label class="group-name-field">分组名称<input id="search-group-name" name="name" maxlength="48" required placeholder="例如：常用 ACG 来源"></label><div class="group-editor-heading"><span>已索引频道</span><strong id="group-editor-selection">0 已选</strong></div><div id="group-editor-channels" class="group-channel-list"></div><div class="group-editor-actions"><button class="button button-primary" type="submit"><span id="save-search-group-label">创建分组</span></button><button class="button button-ghost" id="delete-editor-group" type="button" disabled>删除分组</button></div></form></section></div>
       </section>
 
       <section class="view" id="sources-view" aria-labelledby="sources-heading">
-        <div class="view-heading"><div><p class="section-code">ARCHIVE / 03</p><h2 id="sources-heading">Sources / Sync</h2></div><span class="view-stamp">TELEGRAM / LOCAL</span></div>
+        <div class="view-heading"><div><p class="section-code">ARCHIVE / 04</p><h2 id="sources-heading">Sources / Sync</h2></div><span class="view-stamp">TELEGRAM / LOCAL</span></div>
         <div class="section-intro"><p>扫描可访问来源，选择后同步到本地档案。删除只影响本地副本。</p><span id="scan-status" class="status-copy" aria-live="polite"></span></div>
         <div class="sources-layout"><div class="sources-primary"><div class="sync-command">
           <div class="sync-command-main"><button class="button button-primary" id="scan-button" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg><span>扫描来源</span></button><button class="button button-secondary" id="sync-button" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>开始同步</span></button><button class="button button-secondary" id="incremental-sync-button" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg><span>更新已同步频道</span></button></div>
           <div class="sync-options"><label>每个来源 <input id="sync-limit" type="number" min="1" max="10000" value="2000" inputmode="numeric"> 条</label><label class="check-label"><input id="sync-all-history" type="checkbox"><span>全部历史</span></label></div>
-        </div><div class="source-toolbar"><div><h3>可访问来源</h3><p>扫描结果仅在本地保留。</p></div><div class="chip-row" id="dialog-kind-filter" role="tablist" aria-label="来源类型"></div></div><div class="source-list" id="dialogs" aria-live="polite"></div></div>
-          <aside class="sources-sidebar" aria-label="本地同步状态"><section class="indexed-section" aria-labelledby="indexed-heading"><div class="source-toolbar"><div><h3 id="indexed-heading">本地档案</h3><p>尚未完成全部历史同步的来源。</p></div><span id="indexed-count" class="muted-text"></span></div><div class="source-list" id="indexed-channels"></div></section><section class="completed-section" aria-labelledby="completed-heading"><div class="source-toolbar"><div><h3 id="completed-heading">已同步完整历史</h3><p>应用启动时自动读取新消息；也可立即更新。</p></div><span id="completed-count" class="muted-text"></span></div><div class="source-list" id="completed-channels"></div></section><section class="sync-progress hidden" id="sync-progress" aria-live="polite"><div class="source-toolbar"><div><h3>同步任务</h3><p id="sync-current">等待任务状态…</p></div><strong id="sync-summary">0%</strong></div><progress id="sync-overall" value="0" max="100">0%</progress><div class="sync-results" id="sync-results"></div><div class="sync-queue" id="sync-queue"></div></section></aside></div>
+        </div><div class="source-toolbar"><div><h3>可访问来源 <button class="text-button select-visible" id="select-visible-dialogs" type="button" hidden>全选当前</button></h3><p>扫描结果仅在本地保留。</p></div><div class="chip-row" id="dialog-kind-filter" role="tablist" aria-label="来源类型"></div></div><div class="source-list" id="dialogs" aria-live="polite"></div></div>
+          <aside class="sources-sidebar" aria-label="本地同步状态"><section class="indexed-section" aria-labelledby="indexed-heading"><div class="source-toolbar"><div><h3 id="indexed-heading">本地档案</h3><p>尚未完成全部历史同步的来源。</p></div><span id="indexed-count" class="muted-text"></span></div><div class="source-list" id="indexed-channels"></div></section><section class="completed-section" aria-labelledby="completed-heading"><div class="source-toolbar"><div><h3 id="completed-heading">已同步完整历史</h3><p>应用启动时自动读取新消息；也可立即更新。</p></div><span id="completed-count" class="muted-text"></span></div><div class="source-list" id="completed-channels"></div></section><section class="sync-progress hidden" id="sync-progress" aria-live="polite"><div class="sync-hero"><div class="sync-ring" aria-hidden="true"><svg class="ring" viewBox="0 0 64 64"><defs><linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#64d2ff"></stop><stop offset=".55" stop-color="#0a84ff"></stop><stop offset="1" stop-color="#5e5ce6"></stop></linearGradient></defs><circle class="ring-track" cx="32" cy="32" r="27"></circle><circle class="ring-fill" id="sync-ring-fill" cx="32" cy="32" r="27" pathLength="100"></circle></svg><span class="ring-label" id="sync-ring-label">0%</span><svg class="ring-check" viewBox="0 0 24 24"><path d="m6.5 12.5 3.8 3.8 7.2-8" pathLength="24"></path></svg></div><div class="sync-hero-copy"><h3>同步任务</h3><p id="sync-current">等待任务状态…</p><div class="sync-figure"><strong id="sync-processed">0</strong><span>条消息</span><span class="sync-rate" id="sync-rate"></span></div></div></div><strong class="sync-summary" id="sync-summary">0%</strong><progress id="sync-overall" value="0" max="100">0%</progress><div class="sync-results" id="sync-results"></div><div class="sync-queue" id="sync-queue"></div></section></aside></div>
       </section>
 
       <section class="view" id="settings-view" aria-labelledby="settings-heading">
-        <div class="view-heading"><div><p class="section-code">ARCHIVE / 04</p><h2 id="settings-heading">Settings</h2></div><span class="view-stamp">PRIVATE CONFIG</span></div>
+        <div class="view-heading"><div><p class="section-code">ARCHIVE / 05</p><h2 id="settings-heading">Settings</h2></div><span class="view-stamp">PRIVATE CONFIG</span></div>
         <div class="settings-grid">
           <div class="settings-column">
             <section class="settings-section" aria-labelledby="telegram-heading"><div class="section-intro"><div><h3 id="telegram-heading">Telegram 连接</h3><p>登录状态与代理配置保存在本机。</p></div><span id="auth-status-dot" class="status-dot muted"></span></div>
@@ -204,6 +207,8 @@
 
   <dialog id="message-dialog" aria-labelledby="message-dialog-heading"><div class="modal-header"><div><p class="section-code">MESSAGE / DETAIL</p><h2 id="message-dialog-heading">消息详情</h2></div><button class="icon-button" id="close-dialog" type="button" aria-label="关闭消息详情" title="关闭消息详情"><svg class="icon"><use href="#icon-close"></use></svg></button></div><div id="message-detail"></div></dialog>
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="/static/app.js?v=20260828-theme"></script>
+  <button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部"><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"></use></svg></button>
+  <script src="/static/app.js?v=20261114-motion"></script>
+  <script src="/static/motion.js?v=20261114-motion"></script>
 </body>
 </html>

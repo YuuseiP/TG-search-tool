@@ -285,6 +285,10 @@
     $$('input[name="search-mode"]').forEach((input) => { input.checked = input.value === state.searchMode; });
     $$('#media-types .filter-chip').forEach((chip) => { const selected = state.mediaTypes.has(chip.dataset.type); chip.classList.toggle('selected', selected); chip.setAttribute('aria-pressed', String(selected)); });
   }
+  function loadingMarkup(label) {
+    const card = '<div class="skeleton-card" aria-hidden="true"><span class="skeleton-line w-40"></span><span class="skeleton-line w-90"></span><span class="skeleton-line w-70"></span></div>';
+    return '<div class="loading-state" role="status"><span class="loading-label"><span class="spinner" aria-hidden="true"></span>' + escapeHtml(label) + '</span>' + card + card + card + '</div>';
+  }
   function setGlobalStatus(message, tone = 'neutral') {
     $('#global-status-text').textContent = message; $('#global-status').dataset.tone = tone;
   }
@@ -334,7 +338,7 @@
   function applyTheme(theme, persist = true) {
     const next = theme === 'dark' ? 'dark' : 'light';
     if (document.documentElement?.dataset) document.documentElement.dataset.theme = next;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#121a1d' : '#172225');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#000000' : '#f5f5f7');
     const button = $('#theme-toggle');
     const dark = next === 'dark';
     button.setAttribute('aria-pressed', String(dark));
@@ -442,6 +446,7 @@
     state.lastFocused = document.activeElement;
     const link = safeUrl(item.permalink);
     $('#message-detail').innerHTML = messageCard(item, 'detail') + '<div class="detail-note">' + (link ? '原消息链接保持可用。' : '这条消息没有可用的 Telegram 跳转链接。') + '</div>';
+    prepareDeferredMedia($('#message-detail'));
     const dialog = $('#message-dialog');
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
     $('#close-dialog').focus();
@@ -712,6 +717,7 @@
   function updateSyncButton() {
     const queued = syncIsActive();
     $('#sync-button').disabled = !state.selectedDialogs.size || state.sync.starting;
+    $('#sync-button').dataset.count = String(state.selectedDialogs.size);
     $('#sync-button span').textContent = state.sync.starting ? '正在创建…' : queued ? '加入队列' : '开始同步';
     $('#incremental-sync-button').disabled = !state.channels.some((channel) => Boolean(channel.full_history_synced)) || state.sync.starting;
     $('#incremental-sync-button span').textContent = state.sync.starting ? '正在创建…' : queued ? '加入队列' : '更新已同步频道';
@@ -780,7 +786,7 @@
       const label = job.state === 'running' ? '同步中' : job.state === 'queued' ? '排队' : job.state === 'completed' ? '已完成' : '失败';
       const mode = job.mode === 'verify' ? '校验补全' : job.mode === 'incremental' ? '增量更新' : '历史同步';
       const detail = Number(job.messages_processed || 0).toLocaleString('zh-CN') + ' 条 · ' + Number(job.channels_completed || 0) + ' / ' + Number(job.channels_total || 0) + ' 个来源';
-      return '<div class="sync-queue-row" data-sync-job="' + escapeAttr(id) + '"><div><strong>' + escapeHtml(mode + ' · ' + label) + '</strong><small>' + escapeHtml(detail) + '</small></div><button class="icon-button danger-icon" type="button" data-delete-sync-job="' + escapeAttr(id) + '" aria-label="删除同步任务" title="删除此任务"><svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg></button></div>';
+      return '<div class="sync-queue-row" data-state="' + escapeAttr(job.state || '') + '" data-sync-job="' + escapeAttr(id) + '"><div><strong>' + escapeHtml(mode + ' · ' + label) + '</strong><small>' + escapeHtml(detail) + '</small></div><button class="icon-button danger-icon" type="button" data-delete-sync-job="' + escapeAttr(id) + '" aria-label="删除同步任务" title="删除此任务"><svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg></button></div>';
     }).join('') : '<div class="empty-mini">当前没有同步任务。</div>';
   }
   function applyRecoveredSyncJob(job) {
@@ -831,6 +837,7 @@
     const processed = Number(job?.messages_processed ?? job?.processed ?? 0);
     const percent = job?.state === 'completed' ? 100 : totalChannels ? Math.min(99, Math.round(completedChannels / totalChannels * 100)) : 0;
     $('#sync-overall').value = percent;
+    panel.dataset.state = job?.state || (transientError ? 'retrying' : ''); panel.dataset.percent = String(percent); panel.dataset.processed = String(processed);
     $('#sync-summary').textContent = percent + '% · ' + completedChannels + ' / ' + totalChannels + ' 个来源 · ' + processed.toLocaleString('zh-CN') + ' 条';
     $('#sync-current').textContent = transientError || (current ? (current.title || '当前来源') + '：' + Number(current.processed || 0).toLocaleString('zh-CN') + ' 条' : job?.error || (job?.state === 'completed' ? '同步已完成。' : '正在准备同步任务…'));
     $('#sync-results').innerHTML = results.length ? results.map((item) => {
@@ -844,7 +851,7 @@
       const verification = item.verification;
       const reconciliation = verification?.verified ? ' · 远端核对：补回 ' + Number(verification.restored_count || 0).toLocaleString('zh-CN') + ' 条，保留仅本地 ' + Number(verification.local_only_count || 0).toLocaleString('zh-CN') + ' 条' : '';
       const detail = (item.error || itemProcessed.toLocaleString('zh-CN') + ' 条 · 本地 ' + Number(item.stored_total || 0).toLocaleString('zh-CN') + ' 条') + check + reconciliation;
-      return '<div class="sync-row"><div><strong>' + escapeHtml(item.title || item.channel_title || '未命名来源') + '</strong><span class="sync-state">' + stateText + '</span></div><progress value="' + itemPercent + '" max="100">' + itemPercent + '%</progress><small>' + escapeHtml(detail) + '</small></div>';
+      return '<div class="sync-row"><div><strong>' + escapeHtml(item.title || item.channel_title || '未命名来源') + '</strong><span class="sync-state" data-state="' + escapeAttr(item.state || '') + '">' + stateText + '</span></div><progress value="' + itemPercent + '" max="100">' + itemPercent + '%</progress><small>' + escapeHtml(detail) + '</small></div>';
     }).join('') : '<div class="empty-mini">等待来源进度…</div>';
     renderSyncQueue();
   }
@@ -915,7 +922,7 @@
     } catch (error) { showToast(error.message, 'error'); }
   }
   async function loadSaved() {
-    const target = $('#saved-results'); target.innerHTML = '<div class="loading-state">正在读取收藏…</div>';
+    const target = $('#saved-results'); target.innerHTML = loadingMarkup('正在读取收藏…');
     try {
       const data = await request('/api/search', { method: 'POST', safeRead: true, body: JSON.stringify({ bookmarked_only: true, media_types: [], limit: 200, offset: 0 }), validate: isRecord });
       const items = Array.isArray(data.items) ? data.items : [];
@@ -1126,7 +1133,7 @@
     state.searchController?.abort();
     const sequence = ++state.searchSequence; const controller = new AbortController(); state.searchController = controller;
     setSearchBusy(true, natural ? 'natural' : 'full');
-    if (reset) $('#results').innerHTML = '<div class="loading-state">正在读取本地档案…</div>';
+    if (reset) $('#results').innerHTML = loadingMarkup('正在读取本地档案…');
     try {
       const path = natural ? '/api/ai/search' : '/api/search';
       const data = await request(path, { method: 'POST', safeRead: !natural, body: JSON.stringify(searchPayload(state.page.offset, natural)), controller, validate: (body) => isRecord(body) && Array.isArray(body.items) });
@@ -1172,7 +1179,17 @@
     $('#rail-open').addEventListener('click', () => document.body.classList.add('rail-open'));
     $('#rail-close').addEventListener('click', () => document.body.classList.remove('rail-open'));
     $('#rail-collapse').addEventListener('click', () => setRailCollapsed(!document.body.classList.contains('rail-collapsed')));
-    $('#theme-toggle').addEventListener('click', () => applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'));
+    $('#theme-toggle').addEventListener('click', (event) => {
+      const next = currentTheme() === 'dark' ? 'light' : 'dark';
+      const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (typeof document.startViewTransition !== 'function' || reduceMotion) { applyTheme(next); return; }
+      // Reveal the new theme as a circle growing out of the toggle button.
+      const rect = event.currentTarget.getBoundingClientRect(); const rootStyle = document.documentElement.style;
+      const x = rect.left + rect.width / 2; const y = rect.top + rect.height / 2;
+      rootStyle.setProperty('--vt-x', x + 'px'); rootStyle.setProperty('--vt-y', y + 'px');
+      rootStyle.setProperty('--vt-r', Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + 'px');
+      document.startViewTransition(() => applyTheme(next));
+    });
     $('#search-form').addEventListener('submit', (event) => { event.preventDefault(); persistState(); void runSearch({ reset: true, explicit: true }); });
     $('#cancel-search').addEventListener('click', cancelSearch);
     $('#query').addEventListener('input', () => {
