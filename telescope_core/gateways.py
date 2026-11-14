@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
-from contextlib import suppress
+from contextlib import closing, suppress
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Protocol
 
@@ -96,13 +96,26 @@ class RealTelegramGateway:
         if not path.is_file() or path.stat().st_size == 0:
             return False
         try:
-            with sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=1) as database:
+            with closing(sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=0.05)) as database:
                 row = database.execute("SELECT auth_key FROM sessions LIMIT 1").fetchone()
             return bool(row and row[0])
         except (OSError, sqlite3.Error):
             # A locked session is still a saved session. Keep its UI state and
             # let the normal restore request retry when the local lock clears.
             return True
+
+    def _ensure_session_unlocked(self) -> None:
+        """Raise sqlite's 'database is locked' immediately if another writer owns the session."""
+
+        path = self.data_dir / "telegram.session"
+        if not path.is_file():
+            return
+        database = sqlite3.connect(str(path), timeout=0, isolation_level=None)
+        try:
+            database.execute("BEGIN IMMEDIATE")
+            database.execute("ROLLBACK")
+        finally:
+            database.close()
 
     @staticmethod
     def proxy_from_config(config: dict[str, Any]) -> tuple[Any, ...]:
@@ -137,6 +150,9 @@ class RealTelegramGateway:
                 self._client_key = None
             if self.client is None:
                 self.data_dir.mkdir(parents=True, exist_ok=True)
+                # Telethon opens its session with sqlite's 5s busy wait on the
+                # event loop; fail fast instead when another process holds it.
+                self._ensure_session_unlocked()
                 self.client = TelegramClient(
                     str(self.data_dir / "telegram"), int(config["api_id"]), str(config["api_hash"]),
                     proxy=proxy, connection_retries=2, retry_delay=1, timeout=12,

@@ -1776,6 +1776,48 @@ class LauncherContractTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         self.assertEqual(request.call_args.args[0], "http://127.0.0.1:18080/api/status")
 
+    def test_failed_readiness_stops_the_started_server(self) -> None:
+        process = subprocess.Popen([entry.sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            with patch.object(entry, "running_telescope_port", return_value=None), \
+                    patch.object(entry, "available_port", return_value=18081), \
+                    patch.object(entry.subprocess, "Popen", return_value=process), \
+                    patch.object(entry, "wait_until_ready", side_effect=RuntimeError("not ready")):
+                with self.assertRaises(RuntimeError):
+                    entry.main()
+            self.assertIsNotNone(process.poll())
+        finally:
+            if process.poll() is None:
+                process.kill()
+
+
+class SessionLockTests(unittest.TestCase):
+    def test_locked_session_fails_fast_instead_of_blocking_the_event_loop(self) -> None:
+        from telescope_core.gateways import RealTelegramGateway, gateway_error_code
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "telegram.session"
+            with closing(sqlite3.connect(path)) as setup:
+                setup.execute("CREATE TABLE sessions (auth_key BLOB)")
+                setup.execute("INSERT INTO sessions VALUES (x'01')")
+                setup.commit()
+            holder = sqlite3.connect(path, isolation_level=None)
+            try:
+                holder.execute("BEGIN IMMEDIATE")
+                gateway = RealTelegramGateway(tmp)
+                started = time.perf_counter()
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    gateway._ensure_session_unlocked()
+                self.assertLess(time.perf_counter() - started, 0.5)
+                self.assertEqual(gateway_error_code(caught.exception), "session_database_locked")
+                started = time.perf_counter()
+                self.assertTrue(gateway.session_saved())
+                self.assertLess(time.perf_counter() - started, 0.5)
+            finally:
+                holder.execute("ROLLBACK")
+                holder.close()
+            RealTelegramGateway(tmp)._ensure_session_unlocked()
+
 
 FRONTEND_NODE_HARNESS = r"""
 const fs = require("fs");

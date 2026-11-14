@@ -41,20 +41,37 @@ def running_telescope_port() -> int | None:
     return None
 
 
+READY_TIMEOUT = 30
+
+
 def wait_until_ready(port: int, process: subprocess.Popen[object]) -> None:
-    deadline = time.monotonic() + 12
+    deadline = time.monotonic() + READY_TIMEOUT
     health_url = f"http://127.0.0.1:{port}/api/status"
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError(f"The service exited with code {process.returncode}.")
         try:
-            with urllib.request.urlopen(health_url, timeout=0.5) as response:
+            # First launch after an upgrade may migrate a large archive, so a
+            # single slow answer must not count as a failed start.
+            with urllib.request.urlopen(health_url, timeout=3) as response:
                 if response.status == 200:
                     return
         except (OSError, urllib.error.URLError):
             pass
         time.sleep(0.2)
-    raise RuntimeError("The service did not pass its HTTP readiness check within 12 seconds.")
+    raise RuntimeError(f"The service did not pass its HTTP readiness check within {READY_TIMEOUT} seconds.")
+
+
+def stop_process(process: subprocess.Popen[object]) -> None:
+    """Never leave an orphaned server holding the Telegram session after a failed start."""
+
+    if process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
 
 
 def main() -> int:
@@ -73,7 +90,11 @@ def main() -> int:
     port = available_port()
     environment = {**os.environ, "TELESCOPE_PORT": str(port)}
     process = subprocess.Popen([sys.executable, "server.py"], cwd=ROOT, env=environment)
-    wait_until_ready(port, process)
+    try:
+        wait_until_ready(port, process)
+    except BaseException:
+        stop_process(process)
+        raise
     url = f"http://127.0.0.1:{port}"
     print(f"TeleScope is running at {url}")
     webbrowser.open(url)
