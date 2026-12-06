@@ -1,0 +1,3136 @@
+/* Endfield 风格 UI：材质、组件、动效。
+   所有尺寸按 1920 宽的画面写（游戏 2560 宽截图 × 0.75）。 */
+
+/* 中文界面字体：游戏自带的 HarmonyOS Sans SC（取自游戏安装目录 sdkresources/font） */
+@font-face {
+  font-family: "EF Sans";
+  src: url("assets/fonts/HarmonyOS_Sans_SC_Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "EF Sans";
+  src: url("assets/fonts/HarmonyOS_Sans_SC_Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "EF Sans";
+  src: url("assets/fonts/HarmonyOS_Sans_SC_Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+/* 拉丁字母和数字：原作是一款几何体（圆的 0、带旗的 1），和中文配着用。这里是 Montserrat 改的（「1」放宽、0 和字母收窄、斜杠压到和数字等高，
+   见 tools/make_latin.py），只管基本拉丁区；比中文大 1.5%。 */
+@font-face {
+  font-family: "EF Latin";
+  src: url("assets/fonts/EFLatin-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-display: block;
+  unicode-range: U+0020-007E;
+  size-adjust: 101.5%;
+}
+@font-face {
+  font-family: "EF Latin";
+  src: url("assets/fonts/EFLatin-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0020-007E;
+  size-adjust: 101.5%;
+}
+@font-face {
+  font-family: "EF Latin";
+  src: url("assets/fonts/EFLatin-Book.woff2") format("woff2");
+  font-weight: 450;
+  font-display: block;
+  unicode-range: U+0020-007E;
+  size-adjust: 101.5%;
+}
+@font-face {
+  font-family: "EF Latin";
+  src: url("assets/fonts/EFLatin-Medium.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: block;
+  unicode-range: U+0020-007E;
+  size-adjust: 101.5%;
+}
+@font-face {
+  font-family: "EF Num";
+  src: url("assets/fonts/Geometos.woff2") format("woff2");
+  font-display: block;
+}
+
+:root {
+  /* 浅色面板 */
+  --ef-paper: #EDEBEC;
+  --ef-white: #FEFCFD;         /* 确认条、托座那种更白的面 */
+  --ef-paper-edge: #F7F6F7;
+  --ef-line: #D5D3D4;
+  --ef-line-soft: #E5E3E4;
+  --ef-mark: #CCCACB;          /* 角标、圆环边 */
+  --ef-ink: #4A4849;           /* 标题 */
+  --ef-ink-body: #3E3C3D;      /* 正文 */
+  --ef-ink-mute: #878586;      /* 栏目名 */
+  --ef-ink-faint: #B1AFB0;     /* 副标题 */
+  --ef-ink-ghost: #C4C2C3;     /* 背景故事一类的淡字 */
+  /* 深色条、深色底 */
+  --ef-bar: #565656;
+  --ef-bar-deep: #444444;
+  --ef-bar-ink: #F4F4F4;
+  --ef-foot: #272724;
+  --ef-foot-line: #383834;
+  --ef-chip: #5D5D5D;
+  /* 强调色 */
+  /* 当遮罩用的两张小图内嵌在这里：浏览器不让本地文件（file://）页面拿外链图片做遮罩，内嵌以后双击打开、打包进桌面应用也照样显示。
+     原图在 assets/tex/contour.png（按钮上的等高线）和 assets/tex/mail-thumb.png（邮件缩略图的形状），换图后要重新内嵌。 */
+  --ef-tex-contour: url("data:image/png;base64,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");
+  --ef-tex-mail-thumb: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABsCAYAAACy9DarAAAOZ0lEQVR4Ae3BYYhd53kg4OfoIwcfdOmQoYMHG4kICQurYxwMCioKDi4GZxVUDAIVt6bJpnXXENrEIaHp7jbZsE1K2HS7pNGyW7Ne3LoNmJgKxGZj1lhUVKyIiampOkaqXblaZCQmTBhzwzE3fHr3x/fj+HJHMyPNvZKumOepIsKW6VVFhC3Tq4oIW6ZXFRG2TK8qImyZXlVE2DK9qoiwZXpVEWHL9KoiwpbpVUWELdOrighbplcVEbZMryoibJleVUTYMr2qiHADZjFjdQlJJ9mY7NoylrDi5mpwLxKSjcs255wNqiLCddqPZ7Afc2iMqo1Xxu/gOTfXIfwNkiKZnMv4Z/w1jtmgKiJcpwbP4F/jXiSjkvG7gL/Cj/AalkxGg934JI5iv8nLWMIb+BLO2qAqItyAPfhLLKA2eUnnHN7ED3Acy8bnMRzBA7gfNWo3Jtm4jEv4I7yA1gZVEeEGfQn/HjWSmyMpMgZ4GV/Fos3ZhT/AIdSY1clGJeORFIH/jS9j0XWoIsIm/Aj3I+kkN0fW+RROun4NDuCb2I9sVEI2LNmcrEiKZXwdx1ynKiJswlH8OZIiGY/k2rLV/TqOuz778R085OZJyDoJp/EZXHCdqoiwCbP4Lg4hKRKyzUmKpJOt7TyexhkbM4/v4jCyUcnN0eLLeNYNqCLCJh3Cf8K9SMYruT4/wFexaH1P4RvoKbJO0klGZZuTkDHAa/g1LLsBVUTYpBl8DU+gMX7J2rJigAHewGm8irPIaA2bwf/AY0jIrk+yeRnL+FdYdIOqiDAGD+NPsRsD1G6dVtHiCv4OL+ENtIo5/CN6ioxs45IiKbIbcwxfsQlVRBiTb+BJ1IpkPGprG6DGEv4IJ7Abv4KH8aDiCv4PTqCH7yMhK7KNSzpZkWxcxjv4BFZsQhURxmQvvov7FUmRTF6LM/gMWsNm8Sgexj7cjQbzioysM7C+2ub08XU8a5OqiDBGT+FrxiPpJGurcQlfx4uGNWgV89iPB/AoFtAgKwbINiYZVmPg2mqdH+AruGiTqogwRg2+jwWdZFh2fZLVJcMyTuLf4aL1HcK38GEkZBuXDEvIimRU1rmC38fLxqCKCGO2H8/iw4ZlNyZZX0bCT/AlnLS+J/E11EhuTLIxWZFxHF/HsjGoIsIEfAO/iu1ujowGV/BNvGRtB/BNfAQ1siIh25hkVFJkRVJkZFzB7+OkMakiwgTsxZ/jHiRkw5LxykiKP8YLaF3bq9iBGlknKbL1JWtLOllxHJ83RlVEmJCn8DkkbENtsgbo4TU8h/NYxrJR/4QaA52kk21OMizjXfwW3jJGVUSYkH34A+xDjW06V23eNp1a8T7OocUKfoK38Bau4DJa/AsGRiXjkRVJ56t4wZhVEWGCnsSnMYdksjIW8afImMdOHECDPt7EIr6LrBgoapOR8Do+g74xqyLCBM3hC9iFnqKP2ng1WMFJPKszgwb34eNYQEZCD8nkJXwRiyagiggT1rh5WmvrISEjK5Iim5zWhFQRYcv0qiLClulVRYQt06uKCGP2ED6KhIRW8aLiIew1LCMpMpJORo0VvGhjZvAYengJA7Q2bgEfwzmcVuzEo6iNysiKJZxwk1QRYYyO4hB6yEioFYs4gV/GwzpJJyNZXcav4g/xYWvrYScSLmFgbS3+DG8pjuKzOIFjigP4PcwYlVAj48f4ipukighj9Dk8ggFewTkcwb3I+G9o8FHDGnwECZfxU2Q02I57Fb+Ov8SMtdVWl3WSIimewVnFUTyNF/E8WuzC45ixunswj3P4spukighjtB9HMYs3sYT9mMXLOIWMWpEVd+NxPIBjeBMZNe7GE6jxeexHY21zOIwevocVZJ2saFCjxiv4BnrI6Oks4SXsRIOkyDo7cC8GeEORFf8XZ0xAFRHG6AgOYg4tVjCHhEt4AZ/AQSRkZEVGjYykSIpLeBFnMItkbR/BU6jxbbyHgaLGQNHgESzgv+J30UPCPFbQYgmv4RDmMVAkRUZCa1itOI7nTEAVEcboMPYioY8Ws0jIeBWfxIN4E63ODszgIn6OviLjRzit+Cxmra2H3YrzaJEVCQkJCTswg/+omMEDeBRn8b/QYgZPI+FlxYPYg0XFLqzglOJB7MVxPGcCqogwRg9jFxrMK1awrPgxPo6H8DzeRsYsDuN+vI1lRYuES4qX8Z8xb7x6+Lc4q3gcR3AK30Mf+/AFLONP0McRHMJLikN4E99Gg6N4FK/geRNQRYQx+jQW0CBjFi1WkHEc+/AgnsVZxQyewAH0kZGQkZCR8UXsQoOMjGzU3XgCM3gWP8VAkZAVWecyWsXjOIKTeE6xgKdxBd/BCo7iMF5CwiGcx7cUh3EEJ/G8Cagiwhg9hQX0FT28ix1o8T/RYjvexbLOLmxHbdQADV7Dk2isbRa7FefRR1YkRYNWkfASLisO4whewQuKBTyFd3EMfTyJx3BccQjn8S3FYTyOk3jBBFQRYYw+i/vwJmos4AV8CtvxPPbgo4qMrKgxUCRFMuw/4A9xNzIGSEbVqBWttfWQ8R2cVTyGo3gZLyr24bdxBceQcRiPYqDzDr6tOIzHcAovmoAqIozRp3Ef3kTC/XgJn8Rd+B72YhcaRdYZKBKSIiFhgG/iGfRwGReRjGrwAO7C6xgYlhU19uJu/BneUjyCJ/AKTqDFXvwbXMEx9HEYD2OAnysu4HnFI/gEfowTJqCKCGP0JPZgERkP4Pv4FBJ+iIQ5JMMSErJORkJCxnE8gxrHcc7q5vAFNPhjLFndDI7gIfwXnQPYj7M4rbgLT+A9/BDv4R7ci1aR0Mc7il/EPC7ijAmoIsIYHcY+vIUGO/FDfAIJP8Qu7MFAp1bUyMiKgWHH8Dn0cAKLVjeHp3EX/gTLVtfD43gQ/x2HUaPGdryPFn1cwMewHe8hK7JOQsJAkRQ/xssmoIoIY3QY+3BOsQev4pcVf4s92IesSEgYoMYACQlJp8W38DnUOI4LVjeDz6LGs1i2uhk8iofwF/hNNEb9BP+AB7BdJyEhK7LVncEJE1BFhDFr0Fpdg9aoHvomp0FC37BG0RrWoDWqp8ho3QaqiDBGDRpFVmT0FfvxmmGPoIcLOKvTYD8SzmJJZx73YwlndXpYwACv6yxgBm+gr3MQsziJvs4eZFzQmcMBvIElnR4O4jSWFD0kxQCtCakiwpj10EONFi36aLAbZw17SOd1nQYLyHgbKzpzuA/v4oJh+5BxTmceNS4ath81Thu2EwkXdOawgLNY0pnFg3gbF9GghwYDZPTRmoAqItxEPfQN6yFhgNawHjJao+awZNQsBugb1qA1rIeEFetr0KBFq9NgDkto3WRVRLjJGrS2jEUVEbZMryoi3OZ2KbKiRh81EhKyImOAy9a2S5GQFcm1ZfTRou82UkWE21gP92EXGgwUWdEgIWOAjIxTWHZtj2PG9fkHvO42U0WE29we3IcaGRlJkQxLitO4bHXzOIjGsIFr6+MU+m4zVUS4zTVYwBwSsiIZlhQZb2PRqAYHMIMaGVknKZJOxuu44DZURYQpsBMfQQ9ZkXQyEhIyMi7hPVzUmcEB1EjIVpd0LuEsWrehKiJMgQa7cDdqowaoFS1a1KgV7+ISEg4oErIiGZUwwGn03aaqiDAl5rEbtSLrJNTo46e4gFYxizn8AmokJNQYGFYb9v+w6DZWRYQpsgf3YGBYUmT08TZao2Yxgx1GJZ0ayziL1m2sighTpMFu1EiGJZ3zWLa6HhaQjEqKjPNYcpurIsKUmcMc7jIs6VzBRavbiw9b23tYNAWqiDCF9uJDhtU67+Mi+oY12IntioSsSMiKd7BsClQRYQrNYU5nm85V3IX3MUAfffTRYLdObdRPsITWFKgiwpTag9rq+lhGwiwSMhJqnW2KGgNcxSWsmBJVRJhSM5hDMmoJyzoNGsyg1kk6GSu4bIpUEWGK7USNrEhIGOCCUTOY00mKjIwl9E2RKiKsYw924B0sI2MeC7iI8+i7NRrMKzKSzmW0hs1iBkknYYBlrJgyVURYwxyeRsKH8DYW8UmdV3HKrTOHHrJhK1gxbA6NUX0sm0JVRFjDPvyGYWdwAD/Hh/A4fsmt02DOqBZLOg1mUBu1hNYUqiLCGubxu/g57sL7eBW/ovMqTrm1ZtAYdVmnh1nFABkZGSumVBUR1tDDfnwMf48zGGA/Po6/w+vou/VmkQxr0VfMotbJGGCA1pSqIsIdYga1TkbGimIWybAWfVOsigh3kFlFQkbGQFGjVmRkrJhyVUS4g/TQICsyBorasAFaU66KCHeYGSRkRVYknYy+O0AVEdaxF0mxzepqRbIxP0OLy4qd+BBqxUBxVTHAJbTW10PSyYZltO4QVURYx14kbENtPAb4GS5gBvda3TbFVVxE38Y0SFaX0bpDVBFhHXNI1lbbuIyMAZbRQ4OkU+sMFJddn0aRdDJad5AqIqyjh2RtGRmtYtbasmKAhISkkwzLGCBbXa2zotMY1rrDVBFhHQuurVb8THEJfSy4Na5iUacxrHWHqSLCOnZaXdLJiiW02OXWyLhoWKNo3YGqiHCDGtfWunUatDqNonUHqiLCOhZ0rupsc221a8vIbh9XsWhKVRFhHXsVyfq22ZirNiYblaxvm/Vd1Vk0paqIsGV6VRFhHXttTLJx2doyLqNvy5qqiLCOBRtTu7aBjbmqcxnLtqypighbplcVEbZMryoibJleVURYxwEkJJ2M19HaMik7cQ+SYad9QBUR1vGwIuskvIbWlknZiR1Ihp3yAVVEWMdBozLO2DJJO7EDybBTPqCKCOs4aFTGO25MdvtKNi6bnAa/gBkkw075gCoirOOg65eMym6ebFhyfZJh2cZkRTJ+CRmnfUAVEdZx0MYl1y8bv2xYcn2SYdnGZEUyGRlnfEAVEbZMryoibJleVUTYMr3+Pzsc0GVZHjyCAAAAAElFTkSuQmCC");
+  --ef-yellow: #FEEC00;
+  --ef-yellow-ink: #4B4A42;
+  --ef-green: #05D97A;
+  --ef-purple: #944FF8;
+
+  --ef-sans: "EF Latin", "EF Sans", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+  --ef-num: "EF Num", "EF Sans", sans-serif;
+
+  /* 动效曲线：都取自游戏录像逐帧的数值 */
+  --ef-out-quad: cubic-bezier(.5, 1, .89, 1);
+  --ef-out-expo: cubic-bezier(.16, 1, .3, 1);
+  --ef-fade: linear(0, .11 12.5%, .27 25%, .47 37.5%, .65 50%, .81 62.5%, .91 75%, .98 87.5%, 1);
+  /* 「显影」：按钮、装饰从无到有的那条 217ms 曲线，前半近似匀速，后段放慢 */
+  --ef-develop: linear(0, .07 7.7%, .18 15.4%, .3 23.1%, .425 30.8%, .56 38.5%, .665 46.2%, .76 53.8%, .83 61.5%, .895 69.2%, .94 76.9%, .965 84.6%, .98 92.3%, 1);
+  /* 「消散」：整层淡出的那条 133ms 曲线，先快后慢；起手那一帧就已经褪掉一成 */
+  --ef-dissolve: linear(.097, .295 12.5%, .518 25%, .708 37.5%, .843 50%, .93 62.5%, .977 75%, .993 87.5%, 1);
+}
+
+.ef-root {
+  font-family: var(--ef-sans);
+  font-weight: 500;
+  color: var(--ef-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+:where(.ef-root) *, :where(.ef-root) *::before, :where(.ef-root) *::after { box-sizing: border-box; }
+:where(.ef-root) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.ef-num {
+  font-family: var(--ef-num);
+  font-weight: 400;
+  /* 原作的数字比 Geometos 细一档：用所在表面的颜色描一圈细边，把笔画削细。
+     表面色由各组件的 --ef-surface 给出；没给就不削。 */
+  -webkit-text-stroke: var(--ef-num-thin, .02em) var(--ef-surface, transparent);
+}
+
+/* ---------- 压暗 + 毛玻璃的遮罩：弹窗后面的整页 ---------- */
+.ef-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 15, 15, .797);
+  -webkit-backdrop-filter: blur(21px);
+  backdrop-filter: blur(21px);
+}
+/* 顶部再压一层暗，把上边的状态栏让出来 */
+.ef-scrim::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 190px;
+  background: linear-gradient(#0B0B0B 0, rgba(11, 11, 11, .86) 34%, rgba(11, 11, 11, .42) 68%, rgba(11, 11, 11, 0) 100%);
+}
+
+/* ---------- 弹窗 ---------- */
+.ef-dialog {
+  position: absolute;
+  display: grid;
+  grid-template-rows: 75.25px 1fr 92.25px;
+  --ef-surface: var(--ef-paper);
+  /* 底色上半是纸色、最底下一条是底栏色：行高有小数时底栏下沿不会漏出一线纸色。
+     原作的面板四周没有外投影和亮边，融入靠的是后面那层模糊 + 压暗。 */
+  background: linear-gradient(var(--ef-paper), var(--ef-paper)) 0 0 / 100% calc(100% - 24px) no-repeat, var(--ef-foot);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.ef-dialog__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 0 2.25px 20.25px;
+  color: var(--ef-ink-mute);
+  font-size: 23.6px;
+  letter-spacing: 1.3px;
+}
+/* 标题栏下面的分隔线：它属于「内容」那一层，跟着内容一起渐显、一起消失；空面板撑开和收拢时是没有这条线的 */
+.ef-dialog__head::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2.25px;
+  background: var(--ef-line);
+}
+.ef-dialog__head .ef-ic { width: 30px; height: 25px; margin-right: 10px; flex: none; }
+.ef-dialog__head i { font-style: normal; margin-right: 5px; letter-spacing: 1px; }
+.ef-dialog__body { position: relative; min-height: 0; }
+.ef-dialog__foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 17.25px;
+  background:
+    repeating-linear-gradient(135deg, transparent 0 4.4px, var(--ef-foot-line) 4.4px 5.7px, transparent 5.7px 6.36px),
+    var(--ef-foot);
+  box-shadow: inset 0 1.5px 0 #4A4A47;
+}
+
+/* 关闭键：四笔互不相连的叉 */
+.ef-x {
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  width: 28.5px;
+  height: 28.5px;
+  margin-top: -15.75px;
+  color: #454344;
+}
+.ef-x svg { width: 100%; height: 100%; display: block; }
+.ef-x { transition: color 108ms linear; }
+.ef-x:hover { color: #8A8889; transition-duration: 83ms; }
+.ef-x:active { color: #1F1E1E; }
+
+/* ---------- 逐件透明度 ----------
+   原作渐显一组元素时，是把组里每个图形各自的透明度一起乘上去，而不是先把整组画好再整体变透明。
+   所以渐显到一半时，叠在上面的字、线、图标会透出下面那一层的颜色（深色按钮上的白字会发灰）。
+   做法：要渐显的那一组只动 --ef-a；组里每个单独画的图形（底、圈线、字、图标…）各自 opacity: var(--ef-a)。 */
+@property --ef-a { syntax: "<number>"; inherits: true; initial-value: 1; }
+@keyframes ef-a-in { from { --ef-a: 0; } to { --ef-a: 1; } }
+/* 你自己画的东西（图片、文字块、画布）要跟着一组一起渐显，就加这个类 */
+.ef-a { opacity: var(--ef-a, 1); }
+@keyframes ef-a-out { from { --ef-a: 1; } to { --ef-a: 0; } }
+
+/* ---------- 大按钮 ----------
+   结构：引导线（两头带点，随字数伸缩）＋ 文字 ＋ 右端的图标盘；本体上有一道内圈细线，右半边隐约有等高线。
+   默认是黄色、嵌在深色底栏里的样子。换颜色、换场合只改下面这些变量。 */
+.ef-btn {
+  --ef-btn-bg: var(--ef-yellow);
+  --ef-btn-rim: color-mix(in srgb, var(--ef-btn-bg) 94%, #3A3A00);   /* 圈线外面那一窄圈，比本体略深 */
+  --ef-btn-edge: #4F4600;               /* 最外一圈描边（深色底上才有） */
+  --ef-btn-edge-w: .8px;
+  --ef-btn-ring: #776D00;               /* 内圈细线 */
+  --ef-btn-ring-in: 3.3px;              /* 圈线外沿到按钮外沿 */
+  --ef-btn-ring-w: 2px;
+  --ef-btn-ink: var(--ef-yellow-ink);
+  --ef-btn-lead: #CDBD00;
+  --ef-btn-dot: #A99B0C;
+  --ef-btn-disc: #333332;
+  --ef-btn-disc-ink: var(--ef-yellow);
+  --ef-btn-contour: rgba(124, 104, 0, .5);
+  --ef-btn-drop: 0 2.6px .6px rgba(0, 0, 0, .32);   /* 正下方一道不带模糊的短投影 */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 63px;                         /* 盒子用整像素：浏览器会把盒子的边对齐到整像素，带小数的尺寸会被撑大或压小 */
+  min-width: 307px;
+  padding: 0 20.5px 0 39.75px;
+  border-radius: 32px;
+  color: var(--ef-btn-ink);
+  font-size: 23.6px;
+  letter-spacing: 0;
+  isolation: isolate;
+}
+/* 本体：底色、最外描边、圈线外的窄圈、内圈细线（用内阴影一圈圈叠出来）、投影 */
+.ef-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--ef-btn-bg);
+  box-shadow:
+    inset 0 0 0 var(--ef-btn-edge-w) var(--ef-btn-edge),
+    inset 0 0 0 var(--ef-btn-ring-in) var(--ef-btn-rim),
+    inset 0 0 0 calc(var(--ef-btn-ring-in) + var(--ef-btn-ring-w)) var(--ef-btn-ring),
+    var(--ef-btn-drop);
+  opacity: var(--ef-a, 1);
+  pointer-events: none;
+  z-index: -2;
+}
+/* 等高线纹：原作所有大按钮用同一张，从左上往右下走，左边约一半渐隐，线有轻有重，靠右的一条最重
+   （tools/contour_from_frames.py 从录像里取的）。纹样当遮罩用，线的颜色和浓淡由 --ef-btn-contour 给：
+   黄按钮上是深线，深色按钮上是浅线。遮罩最重处 = 1，对应深灰底上亮 54 级、黄底上红通道暗 65 级 */
+.ef-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ef-btn-contour);
+  -webkit-mask: var(--ef-tex-contour) 0 0 / 100% 100% no-repeat;
+  mask: var(--ef-tex-contour) 0 0 / 100% 100% no-repeat;
+  opacity: var(--ef-a, 1);
+  pointer-events: none;
+  z-index: -1;
+}
+/* 引导线：一条 0.75px 粗的线（原作 1 个像素，实测 1.12–1.17），两头各一个直径 3.6px 的小圆点，圆点的心比线的心高一点点。
+   线和圆点都是「底色 + 遮罩里的渐变」：渐变的位置可以带小数；盒子的边会被浏览器对齐到整像素，不足 1px 的边框还会被撑到 1px，画不出这么细的线。
+   盒子撑满按钮的高，左右两端是两个圆点的心。--ef-lead-y 是线的上沿到按钮顶的距离；--ef-lead-l / --ef-lead-r 是两个圆点相对盒子两端的零头。 */
+.ef-btn__lead {
+  --ef-lead-y: calc(50% - .75px);
+  position: relative;
+  align-self: stretch;
+  flex: 1 1 0;
+  min-width: 12px;
+  margin-right: 33.75px;
+  opacity: var(--ef-a, 1);
+}
+.ef-btn__lead::before, .ef-btn__lead::after { content: ""; position: absolute; top: 0; bottom: 0; }
+.ef-btn__lead::before {
+  left: 0; right: 0;
+  background-color: var(--ef-btn-lead);
+  --ef-lead-m: linear-gradient(to bottom, transparent calc(var(--ef-lead-y) - .06px), #000 var(--ef-lead-y), #000 calc(var(--ef-lead-y) + .75px), transparent calc(var(--ef-lead-y) + .95px));
+  -webkit-mask: var(--ef-lead-m) var(--ef-lead-l, 0px) 0 / calc(100% - var(--ef-lead-l, 0px) + var(--ef-lead-r, 0px)) 100% no-repeat;
+  mask: var(--ef-lead-m) var(--ef-lead-l, 0px) 0 / calc(100% - var(--ef-lead-l, 0px) + var(--ef-lead-r, 0px)) 100% no-repeat;
+}
+.ef-btn__lead::after {
+  left: -3px; right: -3px;
+  background-color: var(--ef-btn-dot);
+  --ef-lead-m:
+    radial-gradient(circle at calc(3px + var(--ef-lead-l, 0px)) calc(var(--ef-lead-y) + .27px), #000 1.61px, transparent 1.99px),
+    radial-gradient(circle at calc(100% - 3px + var(--ef-lead-r, 0px)) calc(var(--ef-lead-y) + .27px), #000 1.61px, transparent 1.99px);
+  -webkit-mask: var(--ef-lead-m);
+  mask: var(--ef-lead-m);
+}
+.ef-btn__label { flex: none; margin-right: 15.6px; opacity: var(--ef-a, 1); }
+.ef-btn__disc {
+  position: relative;
+  flex: none;
+  width: 30.75px;
+  height: 30.75px;
+  color: var(--ef-btn-disc-ink);
+}
+.ef-btn__disc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background-color: var(--ef-btn-disc);
+  opacity: var(--ef-a, 1);
+}
+.ef-btn__disc svg { position: relative; width: 100%; height: 100%; display: block; opacity: var(--ef-a, 1); }
+
+/* 大按钮的反馈（逐帧量自录像）：
+   悬停 83ms 慢-快-慢，按下 108ms 匀速，松开 108ms 匀速直接回到静止色——
+   点过之后即使指针还停在上面也不再显示悬停色（.is-fired，指针离开后清掉）。没有位移、缩放、辉光变化。
+   黄色款：悬停时本体罩 40% 的白，字变浅灰，图标盘变中灰；按下整体压到 65%，字压得更深。 */
+.ef-btn, .ef-btn::before, .ef-btn__label, .ef-btn__disc, .ef-btn__disc::before,
+.ef-btn__lead, .ef-btn__lead::before, .ef-btn__lead::after {
+  transition: background-color 108ms linear, color 108ms linear, border-color 108ms linear, box-shadow 108ms linear;
+}
+.ef-btn:hover:not(.is-fired):not(:active),
+.ef-btn:hover:not(.is-fired):not(:active)::before,
+.ef-btn:hover:not(.is-fired):not(:active) :is(.ef-btn__label, .ef-btn__disc, .ef-btn__lead),
+.ef-btn:hover:not(.is-fired):not(:active) :is(.ef-btn__disc, .ef-btn__lead)::before,
+.ef-btn:hover:not(.is-fired):not(:active) .ef-btn__lead::after {
+  transition-duration: 83ms;
+  transition-timing-function: cubic-bezier(.42, 0, .58, 1);
+}
+/* 状态只改颜色变量。用 :where() 不抬高优先级：写在后面的款式（深灰款）和场合（托座）照常能盖住其中几项 */
+.ef-btn:where(:hover:not(.is-fired)) {
+  --ef-btn-bg: #FEF466; --ef-btn-ink: #787771; --ef-btn-edge: #95905F; --ef-btn-ring: #ADA766;
+  --ef-btn-disc: #7E7E7E; --ef-btn-disc-ink: #FEF466; --ef-btn-lead: #E1D766;
+}
+.ef-btn:where(:active:not(.is-fired)) {
+  --ef-btn-bg: #A59A12; --ef-btn-ink: #1C1C19; --ef-btn-edge: #332E00; --ef-btn-ring: #4D4700;
+  --ef-btn-disc: #1E1E1E; --ef-btn-disc-ink: #A89D2E; --ef-btn-lead: #857B00;
+}
+
+/* 深灰款：浅色图标盘配深色图标，线和字是浅的。
+   引导线和圆点是罩在本体上的白（44%），图标是本体的颜色，所以都跟着本体变。
+   反馈只动本体：悬停亮 14 级，按下压到 46；圈线、字、图标盘不变（逐帧量自录像 3 的确认条，三次一致）。 */
+.ef-btn--dark {
+  --ef-btn-bg: #444444;
+  --ef-btn-edge: #3A3A3A;
+  --ef-btn-ring: #8E8E8E;
+  --ef-btn-ink: #F2F2F2;
+  --ef-btn-lead: color-mix(in srgb, #FFF 44%, var(--ef-btn-bg));
+  --ef-btn-dot: color-mix(in srgb, #FFF 45.5%, var(--ef-btn-bg));
+  --ef-btn-disc: #EDEBEC;
+  --ef-btn-disc-ink: var(--ef-btn-bg);
+  --ef-btn-contour: rgba(255, 255, 255, .29);
+}
+.ef-btn--dark:where(:hover:not(.is-fired)) { --ef-btn-bg: #525252; }
+.ef-btn--dark:where(:active:not(.is-fired)) { --ef-btn-bg: #2E2E2E; }
+
+/* 托座：按钮悬出面板边缘时，垫在它后面的一圈白，和面板连成一体；按钮在托座上投一道朝下的柔影。
+   坐在托座上的按钮没有最外那圈描边，圈线是半透明的灰、更靠外。 */
+.ef-seat {
+  position: relative;
+  display: inline-flex;
+  padding: 8px;
+  border-radius: 999px;
+  isolation: isolate;
+}
+.ef-seat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ef-white);
+  opacity: var(--ef-a, 1);
+  z-index: -1;
+}
+.ef-seat > .ef-btn {
+  --ef-btn-edge-w: 0px;
+  --ef-btn-ring-in: 2.65px;
+  --ef-btn-ring-w: 1.6px;
+  --ef-btn-ring: rgba(168, 168, 168, .85);
+  --ef-btn-rim: color-mix(in srgb, var(--ef-btn-bg) 82%, #C9C9E6);
+  --ef-btn-drop: 0 4.15px 6px rgba(0, 0, 0, .445);
+  width: 306px;
+  min-width: 0;
+  height: 62px;
+  padding: 0 19px 0 38px;
+}
+/* 托座上的黄色款：引导线比嵌在深色底栏里时暗。
+   录像里没有它的悬停和按下：本体、字、图标盘沿用黄色款的数值，圈线保持灰色，引导线按同样的比例推 */
+.ef-seat > .ef-btn:not(.ef-btn--dark) { --ef-btn-lead: #AC9E00; --ef-btn-dot: #A69A0C; }
+.ef-seat > .ef-btn:not(.ef-btn--dark):where(:hover:not(.is-fired)) { --ef-btn-lead: #CDC566; }
+.ef-seat > .ef-btn:not(.ef-btn--dark):where(:active:not(.is-fired)) { --ef-btn-lead: #706700; }
+/* 托座上的深灰款：圈线是不透明的浅灰、略细；本体右边比盒子窄 1 像素（实测，原作两颗按钮并排时深灰那颗右缘缩进去一点） */
+.ef-seat > .ef-btn--dark {
+  --ef-btn-rim: var(--ef-btn-bg);
+  --ef-btn-ring: #B4B4B4;
+  --ef-btn-ring-in: 2.7px;
+  --ef-btn-ring-w: 1.5px;
+}
+.ef-seat > .ef-btn--dark::before { right: 1px; }
+.ef-seat .ef-btn__lead { margin-right: 34.5px; --ef-lead-y: calc(50% - 1px); --ef-lead-l: -.15px; }   /* 线比正中高半个像素 */
+.ef-seat .ef-btn__label { position: relative; top: -1px; margin-right: 16.4px; }
+.ef-seat .ef-btn__disc { width: 32px; height: 32px; translate: -.4px 0; }
+
+/* ---------- 深色胶囊：货币、拥有数 ---------- */
+.ef-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28.5px;
+  padding: 0 11px 0 14px;
+  border-radius: 14px;
+  --ef-surface: var(--ef-chip);
+  background: var(--ef-chip);
+  color: #F2F2F2;
+  font-size: 19.5px;
+}
+.ef-pill__sep { width: 1.5px; height: 13px; margin: 0 0 0 12px; background: rgba(255, 255, 255, .32); }
+.ef-pill__val { margin-left: auto; font-size: 20px; letter-spacing: .2px; }
+
+/* ---------- 小标签 ---------- */
+.ef-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 27.75px;
+  padding: 0 7px;
+  border-radius: 3px;
+  background: #434341;
+  color: #F0F0F0;
+  font-size: 21px;
+  white-space: nowrap;
+}
+.ef-tag__sep { width: 1.5px; height: 12px; margin: 0 9px 0 5px; background: rgba(255, 255, 255, .28); }
+.ef-tag--green { background: var(--ef-green); color: #434341; padding: 0 7.5px 0 5.5px; }
+.ef-tag--green svg { width: 21.5px; height: 21.5px; margin-right: 3.5px; }
+
+/* 折扣角标：左边带尖 */
+.ef-off {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 5px 0 12.5px;
+  --ef-num-thin: .008em;
+  font-size: 24px;
+  color: #3A3600;
+  --ef-surface: #FFDD00;
+  background: #FFDD00;
+  clip-path: polygon(9px 0, 100% 0, 100% 100%, 9px 100%, 0 50%);
+  border-radius: 0 3px 3px 0;
+}
+.ef-off small { font-size: 14.5px; margin-left: 1px; transform: translateY(2.5px); -webkit-text-stroke-width: 0; }
+.ef-off-wrap { filter: drop-shadow(0 2px 3px rgba(120, 100, 0, .28)); display: inline-flex; }
+
+/* ---------- 物品展示台：角标 + 斜纹环 ---------- */
+.ef-plinth { position: absolute; inset: 0; pointer-events: none; }
+.ef-plinth__hatch {       /* 左下角渐隐的棋盘格底纹：格宽 3.1px，深浅只差 8 级，上面再罩一层很淡的灰 */
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-conic-gradient(rgba(0, 0, 0, .036) 0 25%, transparent 0 50%) 0 0 / 6.2px 6.2px,
+    linear-gradient(rgba(0, 0, 0, .018), rgba(0, 0, 0, .018));
+  -webkit-mask-image: linear-gradient(to top, #000 0, rgba(0, 0, 0, .55) 24%, transparent 50%), linear-gradient(90deg, #000 62%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to top, #000 0, rgba(0, 0, 0, .55) 24%, transparent 50%), linear-gradient(90deg, #000 62%, transparent 100%);
+  mask-composite: intersect;
+}
+.ef-corner { position: absolute; width: 64.5px; height: 64.5px; border: 0 solid var(--ef-mark); }
+.ef-corner--tl { border-width: 17.25px 0 0 17.25px; }
+.ef-corner--br { border-width: 0 17.25px 17.25px 0; }
+.ef-ring {
+  position: absolute;
+  width: 311.25px;
+  height: 311.25px;
+  border-radius: 50%;
+  background: repeating-linear-gradient(135deg, #D8D6D7 0 1.2px, #E4E2E3 1.5px 2.4px, #D8D6D7 2.65px);
+}
+.ef-ring::before {        /* 内圈实边 */
+  content: "";
+  position: absolute;
+  inset: 30.4px;
+  border-radius: 50%;
+  background: var(--ef-paper);
+  box-shadow: inset 0 0 0 9px var(--ef-mark);
+}
+.ef-squares { position: absolute; width: 16.5px; display: grid; gap: 3px; }
+.ef-squares i { height: 17.25px; border: 1.5px solid #BAB8B9; }
+
+/* 「i」键：白色小圆钮，有厚度 */
+.ef-info {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #F0EEED;
+  /* 由外到内：窄边、一道灰环、面；四周一圈浅影，正下方一道重影 */
+  box-shadow:
+    inset 0 0 0 1.7px #E7E5E6, inset 0 0 0 3.4px #A9A7A8,
+    0 0 0 .75px rgba(0, 0, 0, .07), 0 0 3px rgba(0, 0, 0, .22), 0 5px 5px -1px rgba(0, 0, 0, .4);
+  display: grid;
+  place-items: center;
+  color: #3F3F3F;
+  pointer-events: auto;
+}
+.ef-info svg { width: 6px; height: 19px; }
+
+/* 数量小牌 */
+.ef-count {
+  position: absolute;
+  height: 22.5px;
+  padding: 0 11px;
+  border-radius: 12px;
+  background: #FDFBFC;
+  box-shadow: 0 0 0 .75px rgba(0, 0, 0, .1), 0 1.5px 3px rgba(0, 0, 0, .12);
+  font-size: 19.5px;
+  line-height: 22.5px;
+  color: #424040;
+  white-space: nowrap;
+}
+
+/* 背景里的异形符号水印 */
+.ef-glyphs { position: absolute; color: #E6E4E5; pointer-events: none; }
+.ef-glyphs svg { width: 100%; height: 100%; display: block; }
+
+/* ---------- 数量条 ---------- */
+.ef-qty {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 63px;
+  border-radius: 31.5px;
+  --ef-surface: var(--ef-bar);
+  background: var(--ef-bar);
+  color: var(--ef-bar-ink);
+  font-size: 23.4px;
+  letter-spacing: .2px;
+  box-shadow: 0 1.5px 4px rgba(0, 0, 0, .16);
+}
+.ef-qty__ticks { width: 89px; height: 12.3px; margin-left: 26px; margin-top: -6px; opacity: .22; flex: none; }
+.ef-qty__ticks svg { width: 100%; height: 100%; display: block; }
+.ef-qty__label { margin-left: 44px; }
+.ef-qty__value { margin-left: 18.25px; width: 30px; font-size: 37.5px; --ef-num-thin: .008em; color: #FFE900; }
+.ef-qty__sep { width: 2px; height: 24px; background: rgba(255, 255, 255, .22); flex: none; }
+.ef-qty__total { margin-left: auto; display: flex; align-items: center; padding-right: 28.5px; }
+.ef-qty__total .ef-num { font-size: 27px; margin-left: 15px; }
+
+.ef-step {
+  flex: none;
+  width: 40.5px;
+  height: 40.5px;
+  border-radius: 50%;
+  background: #EDEDED;
+  color: #3C3C3C;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .3), inset 0 -1.5px 0 rgba(0, 0, 0, .06);
+  display: grid;
+  place-items: center;
+}
+.ef-step svg { width: 22.5px; height: 22.5px; }
+.ef-step { transition: background-color 108ms linear, color 108ms linear; }
+/* 悬停、按下逐帧量自录像 5 的 132.5–135.8：和工具胶囊同一套——悬停 5 帧慢-快-慢到 142、加减号反白；按住每帧暗约 5 级到 112、加减号回深色；松开当帧回白再走悬停；移开 6 帧匀速 */
+.ef-step:hover:not([disabled]) { background: #8E8E8E; color: #FFFFFF; transition-duration: 83ms; transition-timing-function: cubic-bezier(.42, 0, .58, 1); }
+.ef-step:active:not([disabled]) { background: #707070; color: #3C3C3C; }
+.ef-step[disabled] { background: #6A6A6A; color: #888888; box-shadow: none; cursor: default; transition: none; }      /* 变灰是当帧的，恢复才有 108ms 的过渡（录像 4 的 35.233–37.0） */
+.ef-qty__lim { font-size: 19.5px; width: 22px; text-align: center; flex: none; }
+
+/* 滑条：深槽，浅色填充，圆钮。
+   圆钮三种状态（取自录像）：平时是纸白色带灰环；指针移上去变纯白；按住拖动时变成和填充一样的灰，
+   按下、松开的变色各约 80ms 匀速。拖动时圆钮逐档跳，不走中间位置，也没有过渡。 */
+.ef-slider {
+  --ef-knob-r: 18.5px;
+  position: relative;
+  flex: none;
+  width: 238px;
+  height: 35.25px;
+  border-radius: 17.6px;
+  background: var(--ef-bar-deep);
+  touch-action: none;
+  cursor: pointer;
+}
+.ef-slider__fill {
+  position: absolute;
+  left: 0; top: -1.5px; bottom: -1.5px;
+  width: calc((100% - 2 * var(--ef-knob-r)) * var(--p, 0) + 2 * var(--ef-knob-r) + .6px);
+  border-radius: 19.2px;
+  background: #B0B0B0;
+  opacity: min(1, calc(var(--p, 0) * 1000));     /* 在最左一档时填充藏在圆钮下面，不露边 */
+}
+.ef-slider__knob {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--ef-knob-r) + (100% - 2 * var(--ef-knob-r)) * var(--p, 0));
+  width: 38.25px;
+  height: 38.25px;
+  margin: -19.125px 0 0 -19.125px;
+  border-radius: 50%;
+  background: var(--ef-paper);
+  box-shadow: inset 0 0 0 2.8px #9E9E9E;
+  transition: background-color 80ms linear, box-shadow 80ms linear;
+}
+.ef-slider:hover .ef-slider__knob { background: #FFFFFF; }
+.ef-slider.is-drag .ef-slider__knob { background: #A5A5A5; box-shadow: inset 0 0 0 1.5px #A2A2A2, inset 0 0 0 3px #929292; }
+
+/* ---------- 确认条 ----------
+   一条横贯全屏的白带，竖直居中；问句居中；两颗按钮跨在白带下沿上，各自坐在白色托座里。
+   层次由后往前：压暗 + 模糊的遮罩 → 白带下方一层压暗（把悬出来的按钮从背景里托出来）→
+   白带和它上下两道柔光 → 托座 → 按钮在托座上的投影 → 按钮。 */
+/* 遮罩分两层：压暗在下（元素自己的底色），模糊在上（::after）。开合时两层按同一个透明度 --ef-a 一起淡，
+   和原作逐帧的清晰度对得上；并成一层整体变透明的话，淡到一半会比原作清楚。 */
+.ef-scrim--confirm {
+  background: rgba(0, 0, 0, calc(.523 * var(--ef-a, 1)));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ef-scrim--confirm::before { content: none; }
+.ef-scrim--confirm::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  opacity: var(--ef-a, 1);
+}
+
+.ef-confirm {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - var(--ef-confirm-h, 329px) / 2 + 1.5px);
+  height: var(--ef-confirm-h, 329px);        /* 正文多（带警示条、缩略图）时调高：原作的销毁确认是 351 */
+  --ef-surface: var(--ef-white);
+}
+/* 白带下方的压暗：贴着下沿最重，往下 140px 渐隐 */
+.ef-confirm::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 100%;
+  height: 142px;
+  background: linear-gradient(rgba(0, 0, 0, .58) 0, rgba(0, 0, 0, .64) 26%, rgba(0, 0, 0, .58) 42%, rgba(0, 0, 0, .47) 53%, rgba(0, 0, 0, .23) 68%, rgba(0, 0, 0, .08) 89%, rgba(0, 0, 0, 0) 100%);
+  opacity: var(--ef-a, 1);
+  pointer-events: none;
+}
+.ef-confirm__band { position: absolute; inset: 0; background: var(--ef-white); }
+/* 上下两道柔光：贴边 33% 的白，32px 内渐隐，衰减先快后慢 */
+.ef-confirm__band::before, .ef-confirm__band::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  height: 32.25px;
+  --g: rgba(255, 255, 255, .33) 0, rgba(255, 255, 255, .254) 18.6%, rgba(255, 255, 255, .176) 37.2%, rgba(255, 255, 255, .1) 58.1%, rgba(255, 255, 255, .039) 81.4%, rgba(255, 255, 255, 0) 100%;
+  opacity: var(--ef-a, 1);
+  pointer-events: none;
+}
+.ef-confirm__band::before { bottom: 100%; background: linear-gradient(to top, var(--g)); }
+.ef-confirm__band::after { top: 100%; background: linear-gradient(to bottom, var(--g)); }
+
+.ef-confirm__msg {
+  position: absolute;
+  left: 12%; right: 12%;
+  top: 50%;
+  margin: 0;
+  transform: translate(-1.1px, calc(-50% - 6.5px));
+  text-align: center;
+  font-size: 28.85px;
+  line-height: 1.6;
+  color: #030303;
+  opacity: var(--ef-a, 1);
+}
+/* 居中的句子以全角句号、逗号、顿号结尾时，原作把这个标点按半个字宽算
+   （它的墨迹只占左半边，右半边的空白不参与居中；量自录像 3「删除已读」的长问句）。
+   浏览器的 text-spacing-trim 还管不到行尾，所以给句末标点包一层、右边收回半个字。EF.text() 会自动包。 */
+.ef-half-end { margin-right: -.5em; }
+
+/* 警示条：一条粉红的横条，白字居中，写「这一步回不来」之类的话。原作在销毁确认条的问句底下（录像 7 的 267s）：694×37，#FE8485，字约 18.5px，离问句 11；
+   再往下 20 是要处理的东西的缩略图（96 见方，.ef-confirm__item）。警示条也能单用：放在弹窗、表单里紧挨着那句问话，一处只放一条。
+   两颗按钮还是骑在白带下沿——取消用深灰款，确认用黄色款；原作这里的确认仍是黄的，不是红键。 */
+.ef-warn { display: block; box-sizing: border-box; width: 694px; max-width: 100%; height: 37px; margin: 11px auto 0; padding: 0 16px; background: #FE8485; color: #FFFFFF; font-size: 18.5px; line-height: 37px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: var(--ef-a, 1); }
+.ef-confirm__item { display: block; width: 96px; height: 96px; margin: 20px auto 0; object-fit: cover; opacity: var(--ef-a, 1); }
+
+.ef-confirm__actions {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: -30px;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+/* 白带上的装饰：左上三段色条 + 小三角 + 一行小字，左侧徽标水印，左下一排短竖线，右上阶梯状的斜纹带。
+   徽标、短竖线是盖了一部分的浅灰（168、190），不是很淡的黑；斜纹是灰线（约 120）之间夹着半透明的白。
+   所以白带淡出成半透明的灰时，它们会比白带亮，浮出来一下——贴图和斜纹的颜色都按这个存。 */
+.ef-confirm__deco { position: absolute; inset: 0; pointer-events: none; }
+.ef-confirm__deco > * { position: absolute; opacity: var(--ef-a, 1); }
+/* 盒子都放在整像素上（浏览器会把盒子的边对齐到整像素），零头用渐变的色标和 clip-path 画——这两样不会被对齐 */
+.ef-confirm__strip {
+  left: 24px; top: -1px; width: 294px; height: 4px;
+  background: linear-gradient(90deg, #FEFB1D 0 149.25px, #00CEFC 149.25px 224.25px, #F952FB 224.25px);
+  -webkit-mask: linear-gradient(transparent .5px, #000 .5px 3.5px, transparent 3.5px);
+  mask: linear-gradient(transparent .5px, #000 .5px 3.5px, transparent 3.5px);
+}
+.ef-confirm__tri { left: 24px; top: 8px; width: 11px; height: 11px; background: #FEFB1D; clip-path: polygon(0 .5px, 10.5px .5px, 5.25px 11px); }
+.ef-confirm__micro { left: 40.5px; top: 4.575px; width: 171px; height: 13.5px; background: url("assets/tex/microtext.png") 0 0 / 100% 100% no-repeat; }
+.ef-confirm__mark { left: 0; top: 24.825px; width: 300px; height: 279px; background: url("assets/tex/mark-endfield.png") 0 0 / 100% 100% no-repeat; }
+.ef-confirm__code { left: 37.5px; bottom: 1.76px; width: 294px; height: 12px; background: url("assets/tex/barcode.png") 0 0 / 100% 100% no-repeat; }
+.ef-confirm__hatch {
+  right: 0; top: 1px; width: 576px; height: 70px;
+  /* 线和线之间是 46% 的白：在白带上看不出来，白带淡出时这几块会比周围亮 */
+  --w: rgba(255, 255, 255, .46);
+  background: repeating-linear-gradient(135deg, var(--w) 0 1.75px, rgba(122, 122, 122, .374) 1.75px 2.81px, var(--w) 2.81px 3.712px);
+  /* 三个台阶状的小方块 + 一条贴着上沿伸到右缘的带子 */
+  clip-path: path("M0 0h22.5v22.5H0z M24 23.55h22.5v22.5H24z M48 47.05h22.5v22.5H48z M48 0h528v24H48z");
+}
+
+/* 确认条打开（逐帧量自录像，60fps，四次一致）：
+   遮罩 100ms 淡入（压暗和模糊两层一起来，模糊半径从头就是满的），先匀速、末尾放慢；
+   白带从右缘向左拉开 100ms，越拉越快，同时由半透明的灰变成不透明的白（117ms）；
+   快拉满时白带下方的压暗 67ms 补上（整条一起，不跟着拉）；问句 67ms 渐显；
+   按钮、托座、装饰用同一条 217ms 的曲线显影（先匀速、后段放慢），逐件透明。
+   遮罩的两条规则多写一个类名，好压过后面通用遮罩的开合规则。 */
+.ef-confirm[data-state="closed"] { visibility: hidden; }
+.ef-scrim.ef-scrim--confirm[data-state="open"] { animation: ef-a-in 100ms linear(.027, .227 16.7%, .482 33.3%, .731 50%, .916 66.7%, .98 83.3%, 1) backwards; }
+.ef-confirm[data-state="open"] { animation: ef-confirm-wipe 100ms linear(0, .137 16.7%, .189 33.3%, .284 50%, .469 66.7%, .884 83.3%, 1) backwards; }
+.ef-confirm[data-state="open"] .ef-confirm__band { animation: ef-layer-in 117ms linear(0, .154 14.3%, .358 28.6%, .579 42.9%, .774 57.1%, .917 71.4%, .988 85.7%, 1) backwards; }
+.ef-confirm[data-state="open"]::before { animation: ef-layer-in 67ms linear(0, .3 25%, .66 50%, .95 75%, 1) 83ms backwards; }
+.ef-confirm[data-state="open"] .ef-confirm__msg { animation: ef-layer-in 67ms linear(0, .16 25%, .52 50%, .83 75%, 1) 117ms backwards; }
+.ef-confirm[data-state="open"] .ef-dev { animation: ef-a-in 217ms var(--ef-develop) 117ms backwards; }
+@keyframes ef-confirm-wipe { from { clip-path: inset(-60px 0 -200px 100%); } to { clip-path: inset(-60px 0 -200px 0%); } }
+
+/* 确认条关闭（逐帧量自录像，三次一致）：松手的那一帧，两颗按钮连托座直接消失；
+   其余的——遮罩（压暗连同模糊）、白带和柔光、白带下方的压暗、问句、装饰——从这一帧起用同一条曲线淡出，
+   9 帧走完，先快后慢；白带不往回收。遮罩的压暗和模糊各自变透明（模糊半径不变）；
+   白带上的字和装饰是逐件透明：各自按同一个透明度，叠在同样透明的白带上。 */
+.ef-confirm[data-state="closing"] { pointer-events: none; animation: ef-a-out 133ms var(--ef-dissolve) both; }
+.ef-confirm[data-state="closing"] .ef-confirm__actions { visibility: hidden; }
+.ef-confirm[data-state="closing"] .ef-confirm__band { background-color: color-mix(in srgb, var(--ef-white) calc(var(--ef-a) * 100%), transparent); }
+.ef-scrim.ef-scrim--confirm[data-state="closing"] { animation: ef-a-out 133ms var(--ef-dissolve) both; }
+
+/* ---------- 开合动效 ---------- */
+/* 打开：遮罩一帧到位 → 面板从右往左拉开 50ms → 内容分层渐显 133ms，文字和角标各带一小段从右滑入。
+   入场动画都用 backwards（只管开始前的那一段）：播完后元素回到自己的静态样式，不留合成层。
+   用 both / forwards 的话元素会一直挂在动画层上，边缘被重采样成半个像素的虚边。 */
+.ef-dialog[data-state="closed"] { visibility: hidden; }
+.ef-scrim[data-state="closed"] { visibility: hidden; }
+.ef-scrim[data-state="open"] { animation: ef-scrim-in 34ms linear backwards; }
+.ef-dialog[data-state="open"] { animation: ef-wipe-in 50ms var(--ef-out-quad) backwards; }
+.ef-dialog[data-state="open"] .ef-in,
+.ef-dialog[data-state="open"] .ef-dialog__head::after {
+  animation: ef-layer-in 133ms var(--ef-fade) backwards, ef-slide-in 150ms cubic-bezier(.2, .7, .3, 1) backwards;
+  animation-delay: calc(50ms + var(--ef-in-delay, 0ms));
+}
+@keyframes ef-scrim-in { from { opacity: .1; } to { opacity: 1; } }
+@keyframes ef-wipe-in { from { clip-path: inset(0 0 0 100% round 5px); } to { clip-path: inset(0 0 0 0 round 5px); } }
+@keyframes ef-layer-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ef-slide-in { from { transform: translateX(var(--ef-in-x, 0px)); } to { transform: none; } }
+
+/* 关闭（7 帧，117ms）：内容一帧内消失 → 空面板加速向右收拢，最后两帧才变半透明 →
+   遮罩同时褪掉：模糊在前 3 帧清零，压暗大致匀速减到 0，中途罩色从近黑变成中灰（底下那一屏在回来） */
+.ef-dialog[data-state="closing"] {
+  pointer-events: none;
+  animation:
+    ef-wipe-out 117ms linear(0, .021 14.3%, .092 28.6%, .229 42.9%, .49 57.1%, .866 71.4%, .963 85.7%, 1) both,
+    ef-fade-out 117ms linear(0, 0 57.1%, .42 71.4%, .85 85.7%, 1) both;
+}
+.ef-dialog[data-state="closing"] .ef-in,
+.ef-dialog[data-state="closing"] .ef-dialog__head::after { animation: ef-fade-out 25ms linear(0, .94 66.7%, 1) both; }
+.ef-scrim[data-state="closing"] { pointer-events: none; animation: ef-scrim-out 117ms linear both; }
+.ef-scrim[data-state="closing"]::before { animation: ef-fade-out 100ms linear both; }
+@keyframes ef-wipe-out { from { clip-path: inset(0 0 0 0 round 5px); } to { clip-path: inset(0 0 0 100% round 5px); } }
+@keyframes ef-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ef-scrim-out {
+  0%    { background-color: rgba(15, 15, 15, .797); -webkit-backdrop-filter: blur(21px); backdrop-filter: blur(21px); }
+  14.3% { background-color: rgba(15, 15, 15, .689); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  28.6% { background-color: rgba(28, 28, 28, .512); -webkit-backdrop-filter: blur(9.75px); backdrop-filter: blur(9.75px); }
+  42.9% { background-color: rgba(77, 77, 77, .396); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+  57.1% { background-color: rgba(83, 83, 83, .193); }
+  71.4% { background-color: rgba(90, 90, 90, .066); }
+  85.7% { background-color: rgba(90, 90, 90, .011); }
+  100%  { background-color: rgba(90, 90, 90, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+}
+
+/* ==========================================================================
+   深色整页（邮箱页那一类：左边列表、右边详情，按钮悬浮在页面上）
+   ========================================================================== */
+
+/* ---------- 页面层 ----------
+   底图用 background-image 给（一张模糊过的场景图，铺满），上面盖一层点阵。
+   点阵是「把底下的亮度固定减 6 级」（减法，不随底色变），周期 4.7985 × 4.377，点的直径约 2.1；
+   它属于背景：压在上面的半透明面板会把点一起盖淡，不透明的面板把点盖没。 */
+.ef-page {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  color: #CDCDCD;
+  /* 深底上的亮字，浏览器渲染出来比原作粗一档（同字重下墨量多 15% 上下，逐处量过）：
+     所以这一页的亮字用 400；对比度低的灰字（列表行的标题、副标题）和白底上的深字照旧 500。 */
+  font-weight: 400;
+  font-kerning: none;              /* 原作不做字偶间距：「//」两道斜杠的间距就是一个字宽 */
+  background: #151515 0 0 / 100% 100% no-repeat;
+}
+/* 再细一档：原作里用常规体的亮字（页标题、搁物条的标签、小按钮的字）比 400 还轻一成，中文字体没有更细的一档，
+   用滤镜把字边缘的半透明像素压下去（页面里要有 #ef-thin 这个滤镜，见 SKILL 的页面骨架）。只加在纯文字的元素上。 */
+.ef-thin { filter: url(#ef-thin); }
+.ef-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle at 50% 50%, rgb(6 6 6) 0 .8px, rgb(0 0 0) 1.3px) -2.04px -.55px / 4.7985px 4.377px;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+/* 页面两角的装饰（倒三角、等高线、徽标水印、十字）：整张贴图，不随内容变 */
+.ef-page__tl, .ef-page__bl { position: absolute; left: 0; pointer-events: none; opacity: var(--ef-a, 1); }
+.ef-page__tl { top: 0; width: 480px; height: 123px; background: url("assets/tex/page-corner-tl.png") 0 0 / 480px 122.25px no-repeat; }
+.ef-page__bl { bottom: 0; width: 540px; height: 248px; background: url("assets/tex/page-corner-bl.png") 0 .5px / 540px 247.5px no-repeat; }
+/* 页面标题：「// 名字」 */
+.ef-page__title { position: absolute; margin: 0; font-family: "EF Sans", var(--ef-sans); font-size: 20.8px; font-weight: 400; line-height: 26px; word-spacing: 1.95px; color: #F3F3F3; white-space: nowrap; opacity: var(--ef-a, 1); }
+
+/* 页签头：粗一号的字，左边两小横，下面压一条带小字的白条 */
+.ef-tab { position: absolute; font-size: 21px; font-weight: 400; line-height: 26px; color: #FFF; white-space: nowrap; }
+.ef-tab > span { position: relative; left: -1.6px; top: -1px; opacity: var(--ef-a, 1); }
+.ef-tab::before {       /* 左边两小横 */
+  content: "";
+  position: absolute;
+  left: -11px; top: 5px; width: 6px; height: 5px;
+  background: linear-gradient(#FFF 0 1.5px, transparent 1.5px 3px, #FFF 3px 4.5px, transparent 4.5px);
+  opacity: var(--ef-a, 1);
+}
+.ef-tab::after {        /* 白条 */
+  content: "";
+  position: absolute;
+  left: -12.5px; top: 21px; width: 89px; height: 13px;
+  background: url("assets/tex/tab-bar.png") 0 .25px / 88.5px 12.75px no-repeat;
+  opacity: var(--ef-a, 1);
+}
+/* 发丝线，末端可以挂一小段编号（.ef-rule__serial） */
+.ef-rule { position: absolute; height: 2px; background: linear-gradient(rgb(255 255 255 / var(--ef-rule-a, .585)) 0 1.5px, transparent 1.5px); opacity: var(--ef-a, 1); }
+.ef-rule__serial { position: absolute; width: 74px; height: 11px; background: url("assets/tex/micro-serial.png") 0 0 / 73.5px 10.5px no-repeat; opacity: var(--ef-a, 1); }
+/* 计数 */
+.ef-tally { position: absolute; font-size: 21px; font-weight: 450; line-height: 24px; color: #FFF; white-space: nowrap; opacity: var(--ef-a, 1); }
+
+/* ---------- 列表行 ----------
+   未选中：半透明的深色板（78%），从左到右慢慢变亮，四周一圈 1px 的亮边，外面再压一圈暗；右半边有很淡的斜向图形。
+   选中：不透明的白板，右半边是压暗的斜向图形，物品卡四周一圈网点影；板外右上、右下各有一排小点。
+   字只有两级：标题和副标题，颜色随状态换。 */
+.ef-list { position: absolute; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 11.7px; clip-path: inset(-20px -20px 0 -20px); }
+@property --ef-row-hi { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --ef-row-p { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --ef-row-deco { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --ef-row-dots-t { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --ef-row-dots-b { syntax: "<number>"; inherits: true; initial-value: 1; }
+.ef-row {
+  --ef-row-ink: #696969;
+  --ef-row-sub: #505050;
+  --ef-row-panel: #FDFBFC;      /* 选中时的白底 */
+  --ef-row-plate: #E5E3E4;      /* 选中时缩略图那块板 */
+  --ef-row-hi: 0;               /* 悬停时罩在深色板上的白 */
+  --ef-row-p: 0;                /* 白底铺到行宽的几成 */
+  position: relative;
+  flex: none;
+  height: 87.5px;
+  border-radius: 3px;
+  color: var(--ef-row-ink);
+  isolation: isolate;
+  cursor: pointer;
+  transition: --ef-row-hi 100ms linear;
+}
+.ef-row::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background:
+    linear-gradient(rgb(255 255 255 / var(--ef-row-hi)), rgb(255 255 255 / var(--ef-row-hi))),
+    linear-gradient(90deg, rgb(27 27 27 / .78) 0 22%, rgb(43 43 43 / .78) 100%);
+  box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .2), 0 0 0 1.5px rgb(0 0 0 / .42);
+  opacity: var(--ef-a, 1);
+}
+.ef-row::after {
+  content: "";
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 321px;
+  z-index: -1;
+  background: url("assets/tex/row-deco.png") 100% 0 / 320.25px 87.75px no-repeat;
+  opacity: var(--ef-a, 1);
+  pointer-events: none;
+}
+/* 悬停：深色板上罩 7.3% 的白（在字和图的下面，字不变），100ms 匀速；按下时这层白 108ms 匀速退掉。逐帧量自录像 3 的 8.6–8.9 */
+.ef-row:not([aria-selected="true"]):hover { --ef-row-hi: .073; }
+.ef-row:not([aria-selected="true"]):active { --ef-row-hi: 0; transition-duration: 108ms; }
+.ef-row[aria-selected="true"] { --ef-row-ink: #434242; --ef-row-sub: #A7A6A6; --ef-row-hi: 0; --ef-row-p: 1; cursor: default; transition: none; }
+.ef-row[aria-selected="true"]::before { background: var(--ef-row-panel); box-shadow: none; }
+.ef-row[aria-selected="true"]::after {
+  inset: -9px -3px -6px 0;
+  width: auto;
+  background:
+    url("assets/tex/row-ticks-top.png") right .45px top .7px / 180px 6px no-repeat,
+    url("assets/tex/row-ticks-bot.png") right .45px top 97.4px / 180px 4.5px no-repeat,
+    linear-gradient(color-mix(in srgb, #FDFBFC calc((1 - var(--ef-row-deco)) * 100%), transparent) 0 100%) right 3px top 9px / 246.75px 87.75px no-repeat,     /* 图形还没显全时，用白底的颜色把它盖淡 */
+    url("assets/tex/row-deco-on.png") right 3px top 9px / 246.75px 87.75px no-repeat;
+}
+/* 带自己底图的行（活动信）：选中、未选中各一张，换掉通用的斜向图形。图从标题左边铺到物品卡左边 */
+.ef-row--art::after, .ef-row--art[aria-selected="true"]::after { inset: 0 auto 0 90px; width: 375px; background: var(--ef-row-art-off) .5px .9px / 375px 89.25px no-repeat; }
+.ef-row--art[aria-selected="true"]::after { width: 454px; border-radius: 0 3px 3px 0; background-image: var(--ef-row-art); background-size: 453.75px 89.25px; }
+/* 缩略图：一块略亮的板，上面是徽标（遮罩，颜色随状态）；也可以直接放一张头像 */
+.ef-row__thumb {
+  position: absolute;
+  left: 3.75px; top: 1.5px; width: 84px; height: 81px;
+  background: rgb(255 255 255 / .025);
+  color: rgb(65 65 65 / .87);     /* 徽标几乎不透光：底板悬停变亮、选中时消失，它都基本不变 */
+  opacity: var(--ef-a, 1);
+}
+.ef-row__thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  -webkit-mask: var(--ef-tex-mail-thumb) 0 0 / 100% 100% no-repeat;
+  mask: var(--ef-tex-mail-thumb) 0 0 / 100% 100% no-repeat;
+}
+.ef-row[aria-selected="true"] .ef-row__thumb { background: var(--ef-row-plate); color: rgb(0 0 0 / .377); }
+.ef-row__thumb--photo::before { content: none; }
+.ef-row__thumb--photo img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.ef-row:not([aria-selected="true"]) .ef-row__thumb--photo img { filter: brightness(.475); }     /* 压暗是乘在颜色上的，透明度不变 */
+/* 星标：缩略图左上角一块深色小方块 + 黄星 */
+/* 星标牌：贴着行的左上角，一块半透明的黑（盖在白底、板、头像上都透着底下的东西），里面一颗黄星。
+   宽 33.5、高 24.6：盒子取整，零头用 clip-path 裁。未选中的行里它是一块和行底差不多深的实色。 */
+.ef-row__flag { position: absolute; left: 0; top: 0; width: 34px; height: 25px; clip-path: inset(0 .5px .4px 0 round 3px 0 3px 0); background: rgb(0 0 0 / .543); color: var(--ef-yellow); opacity: var(--ef-a, 1); }
+.ef-row__flag svg { position: absolute; left: 3.5px; top: -.25px; width: 24px; height: 24px; }
+.ef-row:not([aria-selected="true"]) .ef-row__flag { background: #1B1B1B; }
+/* 圆点 + 标题 + 副标题 */
+.ef-row__dot {
+  position: absolute;
+  left: 113px; top: 26px; width: 11px; height: 11px;
+  background: radial-gradient(circle at 5.5px 5.45px, currentColor 3.7px, transparent 4.7px);
+  opacity: var(--ef-a, 1);
+}
+.ef-row__title { position: absolute; left: 134px; top: 17.5px; font-size: 24px; font-weight: 500; line-height: 30px; white-space: nowrap; opacity: var(--ef-a, 1); }
+.ef-row__sub { position: absolute; left: 134.5px; top: 50.75px; font-size: 16px; font-weight: 500; line-height: 20px; color: var(--ef-row-sub); white-space: nowrap; opacity: var(--ef-a, 1); }
+.ef-row--solo .ef-row__dot { top: 40px; translate: 0 .95px; }
+.ef-row--solo .ef-row__title { left: 133.6px; top: 31.5px; }
+/* 右端的物品卡：未选中时整张压到 47% */
+.ef-row__slot { position: absolute; right: 11.75px; top: 11.2px; width: 65.25px; height: 65.25px; background: #000; border-radius: 2px; overflow: hidden; opacity: var(--ef-a, 1); }
+.ef-row__slot img { display: block; width: 100%; height: 100%; opacity: .472; }
+.ef-row[aria-selected="true"] .ef-row__slot img { opacity: 1; }
+.ef-row[aria-selected="true"] .ef-row__sub { font-weight: 400; }     /* 白底上的浅灰字同样偏粗 */
+/* 换选中项（逐帧量自录像 3 的 8.9–9.0）。脚本给新选中的行加 .is-in、刚取消的行加 .is-out（EF.pick）。
+   新行：原来的深色板当场消失，字当场换成选中时的颜色；白底连同缩略图那块板从左往右扫进来，100ms，先慢后快。
+   扫的这段时间里，选中状态的所有颜色都只有 47.8% 亮（白底是中灰，字近黑），扫满的下一帧直接跳到全亮，右端的物品卡也在那一帧才亮起来。
+   还没扫到的地方露着页面背景，缩略图在那里还是未选中时的样子。--ef-row-w 是行宽，缩略图靠它知道扫到哪了（脚本量好写上）。
+   白底扫满以后，右半边的斜向图形和网点影才慢慢浮出来（约 530ms：扫满的下一帧先跳到两成多，然后匀速，最后快一点；样点是每两帧量一次的原作读数）；行外右上、右下的两排小点最后才到（+433ms、+500ms）。
+   旧行：整行先亮 2.1 倍闪一帧，再回到平常的未选中。 */
+.ef-row.is-in {
+  animation:
+    ef-row-wipe 100ms linear(0, .041, .116, .264, .634, .986, 1) backwards,
+    ef-row-dim 100ms linear,
+    ef-row-deco 533ms linear(0, .236 3.1%, .264 6.25%, .32 12.5%, .4 18.75%, .45 25%, .52 31.25%, .55 37.5%, .58 43.75%, .62 50%, .66 56.25%, .7 62.5%, .77 68.75%, .87 75%, .954 81.25%, .972 87.5%, .99 93.75%, 1) 100ms backwards,
+    ef-row-dots-t 117ms linear 433ms backwards,
+    ef-row-dots-b 150ms linear 500ms backwards;
+}
+@keyframes ef-row-wipe { from { --ef-row-p: 0; } }
+@keyframes ef-row-deco { from { --ef-row-deco: 0; } }
+@keyframes ef-row-dots-t { from { --ef-row-dots-t: 0; } }
+@keyframes ef-row-dots-b { from { --ef-row-dots-b: 0; } }
+@keyframes ef-row-dim { from, to { --ef-row-ink: #1F1F1F; --ef-row-sub: #504F4F; --ef-row-panel: #797879; --ef-row-plate: #6D6C6D; } }
+@keyframes ef-dim { from, to { filter: brightness(.478); } }
+@keyframes ef-row-slot { from, to { opacity: .472; } }
+@keyframes ef-row-off { from { filter: brightness(2.1); } to { filter: none; } }
+.ef-row.is-in::before { clip-path: inset(0 calc((1 - var(--ef-row-p)) * 100%) 0 0 round 3px); }
+.ef-row.is-in::after {
+  clip-path: inset(0 calc(100% - var(--ef-row-p) * var(--ef-row-w, 545px)) 0 0);
+  -webkit-mask: linear-gradient(rgb(0 0 0 / var(--ef-row-dots-t)) 0 9px, #000 9px calc(100% - 6px), rgb(0 0 0 / var(--ef-row-dots-b)) calc(100% - 6px));
+  mask: linear-gradient(rgb(0 0 0 / var(--ef-row-dots-t)) 0 9px, #000 9px calc(100% - 6px), rgb(0 0 0 / var(--ef-row-dots-b)) calc(100% - 6px));      /* 行外上、下两排小点 */
+  animation: ef-dim 100ms linear;
+}
+.ef-row--art.is-in::after { clip-path: inset(0 calc(100% + 90px - var(--ef-row-p) * var(--ef-row-w, 545px)) 0 0); -webkit-mask: none; mask: none; }
+.ef-row.is-in .ef-row__thumb { --ef-row-x: calc(var(--ef-row-p) * var(--ef-row-w, 545px) - 3.75px); background: linear-gradient(90deg, var(--ef-row-plate) var(--ef-row-x), rgb(255 255 255 / .025) var(--ef-row-x)); }
+.ef-row.is-in .ef-row__thumb::before { background: linear-gradient(90deg, rgb(0 0 0 / .377) var(--ef-row-x), rgb(65 65 65 / .87) var(--ef-row-x)); }
+.ef-row.is-in .ef-row__thumb--photo img, .ef-row.is-in .ef-row__flag svg { animation: ef-dim 100ms linear; }
+.ef-row.is-in .ef-row__slot img { animation: ef-row-slot 100ms linear; }
+.ef-row.is-out { animation: ef-row-off 16ms steps(1, end); }
+/* 进页面时选中的那行（EF.pick 的第三个参数写 true，逐帧量自录像 3 的 6.47–6.7）：和换选中项不是一套。
+   白底扫得慢一些（133ms），扫的时候不压暗；整行从五成多渐亮到全亮（217ms，先快后慢），物品卡一开始就是亮的；图形等白底扫满才开始浮出来。 */
+.ef-row.is-in.is-enter {
+  animation-name: ef-row-wipe, ef-row-fade, ef-row-deco, ef-row-dots-t, ef-row-dots-b;
+  animation-duration: 133ms, 217ms, 533ms, 117ms, 150ms;
+  animation-delay: 0ms, 0ms, 133ms, 467ms, 533ms;
+}
+@keyframes ef-row-fade { 0% { opacity: .5; } 15% { opacity: .62; } 31% { opacity: .74; } 46% { opacity: .85; } 62% { opacity: .92; } 77% { opacity: .97; } 100% { opacity: 1; } }
+.ef-row.is-in.is-enter::after, .ef-row.is-in.is-enter .ef-row__thumb--photo img, .ef-row.is-in.is-enter .ef-row__flag svg, .ef-row.is-in.is-enter .ef-row__slot img { animation: none; }
+
+/* 滚动条：一条实心的浅灰短杠，轨道几乎看不见 */
+.ef-scroll { position: absolute; width: 5px; background: linear-gradient(90deg, transparent .6px, rgb(255 255 255 / .03) .6px 3.6px, transparent 3.6px); opacity: var(--ef-a, 1); }
+.ef-scroll__thumb { position: absolute; left: 0; top: 0; width: 5px; background: linear-gradient(90deg, #C1C0C1 0 4.6px, transparent 4.6px); }
+
+/* ---------- 详情头带 ----------
+   一条横向渐变的半透明带（72%），从上到下匀速压暗 15%；左边压一个大引号水印，右边压徽标 + 等高线水印。
+   渐变的颜色由 --ef-band-fill 给，默认是系统邮件的橄榄色。 */
+.ef-band {
+  --ef-band-fill: linear-gradient(90deg, rgb(116 113 79 / .72) 0%, rgb(115 112 78 / .72) 8.3%, rgb(112 107 73 / .72) 16.7%, rgb(107 105 73 / .72) 25%, rgb(104 102 71 / .72) 33.3%, rgb(102 100 72 / .72) 41.7%, rgb(99 98 71 / .72) 50%, rgb(97 97 78 / .72) 58.3%, rgb(94 94 79 / .72) 66.7%, rgb(88 87 74 / .72) 75%, rgb(79 78 69 / .72) 83.3%, rgb(65 65 65 / .72) 91.7%, rgb(66 65 65 / .72) 100%);
+  position: absolute;
+  color: #FFFEFE;
+  isolation: isolate;
+}
+.ef-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    url("assets/tex/band-quote.png") .75px 1px / 165px 114px no-repeat,
+    url("assets/tex/band-mark.png") right .25px top 1px / 453px 114px no-repeat,
+    linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / .154)),
+    var(--ef-band-fill);
+  clip-path: inset(.66px .25px .91px .75px round 3px);
+  opacity: var(--ef-a, 1);
+}
+.ef-band--photo::before { background: var(--ef-band-photo) .75px .66px / calc(100% - 1px) calc(100% - 1.57px) no-repeat; }
+.ef-band__title { position: absolute; left: 33px; top: 21px; margin: 0; font-size: 25.5px; font-weight: 400; line-height: 32px; white-space: nowrap; opacity: var(--ef-a, 1); }
+.ef-band__from { position: absolute; left: 34px; top: 59.75px; margin: 0; font-size: 20.8px; line-height: 27px; color: var(--ef-yellow); white-space: nowrap; opacity: var(--ef-a, 1); }
+.ef-band__date { position: absolute; left: 32.5px; top: 90px; font-size: 16px; font-weight: 500; line-height: 20px; color: #A7A5A1; white-space: nowrap; opacity: var(--ef-a, 1); }
+.ef-band__note { position: absolute; right: 32.5px; top: 89.5px; font-size: 16px; font-weight: 500; line-height: 20px; color: #A6A6A7; white-space: nowrap; opacity: var(--ef-a, 1); }
+/* 生日信那种浅色图片头带：字是深的，发件人是一块深色小牌 */
+.ef-band--photo { color: #35312C; }
+.ef-band--photo .ef-band__title { font-weight: 500; }
+/* 照片头带上的发件人：深灰底上一道道细斜纹的小牌（斜纹周期 2.25，左下到右上），白字 */
+.ef-band--photo .ef-band__from {
+  left: 32px; top: 62px; translate: 0 -.25px;
+  padding: 1.7px 2.5px 0;
+  font-size: 20px; font-weight: 400; line-height: 18.3px;
+  filter: url(#ef-thin);
+  color: #EDEDED;
+  background: repeating-linear-gradient(135deg, #434241 0 .65px, #6F6E6D 1.05px 1.45px, #434241 1.85px 2.254px);
+}
+.ef-band--photo .ef-band__date { color: #434144; }
+.ef-band.ef-enter > * { transform: translateX(var(--ef-shift)); }      /* 进场时带子不动，上面的字滑进来 */
+
+/* 虚线分隔：实 7.5 空 4.5，20% 的白 */
+.ef-dash { position: absolute; height: 3px; background: repeating-linear-gradient(90deg, rgb(255 255 255 / .2) 0 7.5px, transparent 7.5px 12px); clip-path: inset(.63px 0 0 0); opacity: var(--ef-a, 1); }     /* 粗 2.33：盒子高 3，上沿裁掉零头 */
+
+/* 搁物条：31% 的黑，圆角 3 */
+.ef-shelf { position: absolute; isolation: isolate; color: #FFF; }
+.ef-shelf::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .31); clip-path: inset(.5px .75px .75px .75px round 3px); opacity: var(--ef-a, 1); }
+.ef-shelf__label { position: absolute; left: 31.5px; top: 7.5px; font-size: 20.8px; font-weight: 400; line-height: 26px; white-space: nowrap; opacity: var(--ef-a, 1); }
+.ef-shelf::after { content: ""; position: absolute; left: 13.5px; top: 0; width: 75px; height: 65px; z-index: -1; background: url("assets/tex/attach-box.png") 0 0 / 75px 64.5px no-repeat; opacity: var(--ef-a, 1); pointer-events: none; }
+.ef-shelf.ef-enter > *, .ef-shelf.ef-enter::after { transform: translateX(var(--ef-shift)); }      /* 进场时条不动，字和图标滑进来 */
+
+/* ---------- 悬浮款按钮 ----------
+   直接浮在页面上的按钮：本体外隔一道缝再套一圈环，正下方一道短投影；没有内圈细线。
+   盒子 = 环的外沿；本体缩进 4（环 2.5 + 缝 1.5）。大的带图标盘，小的（.ef-btn--sm）只有引导线和字。 */
+.ef-btn--float {
+  font-weight: 500;
+  --ef-float-ring: var(--ef-btn-bg);
+  --ef-float-gap: transparent;
+  --ef-btn-edge-w: 0px;
+  --ef-btn-ring-in: 0px;
+  --ef-btn-ring-w: 0px;
+  --ef-btn-drop: 0 0 0 1.5px var(--ef-float-gap);
+  width: 306px;
+  min-width: 0;
+  height: 61px;
+  padding: 0 19px 0 38px;
+  border-radius: 31px;
+}
+.ef-btn--float .ef-btn__lead { --ef-lead-y: calc(50% - .5px); --ef-lead-l: .3px; --ef-lead-r: -.45px; }
+.ef-btn--float::before, .ef-btn--float::after { inset: 4px; }
+.ef-btn__halo {         /* 环 + 投影 */
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2.5px var(--ef-float-ring), 0 3.5px 4px rgb(0 0 0 / .36);
+  opacity: var(--ef-a, 1);
+  pointer-events: none;
+  transition: box-shadow 108ms linear;
+}
+.ef-btn--float .ef-btn__disc { width: 32px; height: 32px; translate: 0 -.4px; }     /* 61 高的按钮里 32 的盘会被对齐到偏下半个像素，往回提一点 */
+.ef-btn--float.ef-btn--dark { --ef-btn-bg: #444444; --ef-float-ring: #424242; --ef-float-gap: color-mix(in srgb, var(--ef-float-ring) var(--ef-float-gap-a, 57%), transparent); --ef-btn-ink: #EEEEEE; font-weight: 400; }
+/* 小号：高 42，没有图标盘 */
+.ef-btn--sm {
+  width: 189px;
+  height: 42px;
+  padding: 0 14px 0 19px;
+  border-radius: 21px;
+  font-size: 20.8px;
+}
+.ef-btn--sm .ef-btn__lead { flex: none; width: 45px; margin-right: 21.2px; --ef-lead-y: calc(50% - 1px); --ef-lead-l: 0px; --ef-lead-r: 0px; }
+.ef-btn--sm.ef-btn--dark .ef-btn__lead { width: 44px; margin-left: -2px; margin-right: 24.2px; --ef-lead-l: -.15px; --ef-lead-r: -.37px; }      /* 深灰小按钮的线比白的短一点、靠左一点 */
+.ef-btn--sm .ef-btn__label { position: relative; top: -1px; margin-right: 0; }
+.ef-btn--sm .ef-btn__halo { box-shadow: inset 0 0 0 2.5px var(--ef-float-ring), 0 4px 4px rgb(0 0 0 / .45); }      /* 小按钮的投影比大的重一点 */
+.ef-btn--sm.ef-btn--dark {
+  --ef-btn-bg: #525252; --ef-float-ring: #444444; --ef-float-gap: transparent;
+  --ef-btn-lead: color-mix(in srgb, #FFF 33.5%, var(--ef-btn-bg)); --ef-btn-dot: color-mix(in srgb, #FFF 34.5%, var(--ef-btn-bg));      /* 小按钮上的线比大按钮的淡 */
+}
+/* 白色款 */
+.ef-btn--white {
+  --ef-btn-bg: #EDEBEC;
+  --ef-btn-ink: #4A4849;
+  --ef-btn-lead: #9D9D9D;
+  --ef-btn-dot: #9A9A9A;
+  --ef-btn-disc: #4A4849;
+  --ef-btn-disc-ink: #EDEBEC;
+  --ef-btn-contour: rgb(0 0 0 / .1);
+}
+/* 深色页上的白按钮更白一档（简易制作的「制作」是 #FDFBFC，浅色面板旁边的是 #EDEBEC） */
+:where(.ef-btn--bright).ef-btn--white { --ef-btn-bg: #FDFBFC; }
+/* 悬浮款的反馈（逐帧量自录像 3 的邮箱底栏）。时间和别的按钮一样：悬停 83ms 慢-快-慢，按下 108ms 匀速，离开约 100ms 匀速。
+   深灰：本体和环一起变，悬停亮 13–14 级，按下比静止暗 22 级；缝跟着环（静止时透出 57% 的环色，悬停时 48%）。
+   大的那颗静止 68 / 环 66，悬停 82 / 80——要取指针还没靠近时的帧来量，10.05 秒之后的帧已经在悬停途中。字、线不变（线是罩在本体上的白，跟着本体走）。
+   白：悬停时本体和环压成中灰 #989898，字和线变白；按下本体不动，字和线压回深色。 */
+.ef-btn--float.ef-btn--dark:where(:hover:not(.is-fired)) { --ef-btn-bg: #525252; --ef-float-ring: #505050; --ef-float-gap-a: 48%; }
+.ef-btn--float.ef-btn--dark:where(:active:not(.is-fired)) { --ef-btn-bg: #2E2E2E; --ef-float-ring: #2C2C2C; --ef-float-gap-a: 57%; }
+.ef-btn--sm.ef-btn--dark:where(:hover:not(.is-fired)) { --ef-btn-bg: #5F5F5F; --ef-float-ring: #515151; }
+.ef-btn--sm.ef-btn--dark:where(:active:not(.is-fired)) { --ef-btn-bg: #3C3C3C; --ef-float-ring: #2E2E2E; }
+.ef-btn--white:where(:hover:not(.is-fired)) { --ef-btn-bg: #989898; --ef-btn-ink: #FFFFFF; --ef-btn-lead: #FAFAFA; --ef-btn-dot: #FAFAFA; }
+.ef-btn--white:where(:active:not(.is-fired)) { --ef-btn-bg: #999999; --ef-btn-ink: #484848; --ef-btn-lead: #727272; --ef-btn-dot: #727272; }
+.ef-btn--float.ef-btn--white:not(.ef-btn--sm):where(:active:not(.is-fired)) { --ef-btn-bg: #7A7A7A; }      /* 大颗的按下再暗 30 级（录像 2 的 46.933：146/137/131/122） */
+.ef-btn:hover:not(.is-fired):not(:active) .ef-btn__halo { transition-duration: 83ms; transition-timing-function: cubic-bezier(.42, 0, .58, 1); }
+/* 点了以后界面不离开的按钮（data-ef-stay）：松开的一瞬间直接回到静止色，指针还在上面就重新走一遍悬停（脚本加、去 .is-snap） */
+.ef-btn.is-snap, .ef-btn.is-snap::before, .ef-btn.is-snap::after, .ef-btn.is-snap *, .ef-btn.is-snap *::before, .ef-btn.is-snap *::after { transition: none !important; }
+
+/* ---------- 圆形图标键 ----------
+   悬浮款（.ef-round）：实心圆盘外隔一道缝套一圈环，下面有投影；点亮的状态（aria-pressed）换成黄底。
+   页角的小键（.ef-round--plain）：没有外环和投影。实心白盘、图标是镂空的（.ef-round--cut），或者只有一圈环（.ef-round--ghost）。
+   反馈（逐帧量自录像 3）：白的部分悬停时压成中灰 #989898（83ms 慢-快-慢），图标反白；按下再暗到 #787878、图标回到深色（108ms 匀速）；
+   离开约 100ms 匀速。点亮的黄盘悬停只亮一点点，按下罩一层灰。两个颜色登记成可以过渡的属性，盘、环、图标都跟着它走。 */
+@property --ef-round-bg { syntax: "<color>"; inherits: true; initial-value: #FDFBFC; }
+@property --ef-round-ink { syntax: "<color>"; inherits: true; initial-value: #424041; }
+.ef-round {
+  --ef-round-bg: #FDFBFC;
+  --ef-round-ink: #424041;
+  position: absolute;
+  width: 50px; height: 50px;
+  border-radius: 50%;
+  color: var(--ef-round-ink);
+  isolation: isolate;
+  cursor: pointer;
+  transition: --ef-round-bg 108ms linear, --ef-round-ink 108ms linear;
+}
+.ef-round:hover:not(:active) { transition-duration: 83ms; transition-timing-function: cubic-bezier(.42, 0, .58, 1); }
+.ef-round:where(:hover) { --ef-round-bg: #989898; --ef-round-ink: #F1F1F1; }
+.ef-round:where(:active) { --ef-round-bg: #787878; --ef-round-ink: #424041; }
+.ef-round::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ef-round-bg) calc(100% - 4.4px), color-mix(in srgb, var(--ef-round-bg) 17%, transparent) calc(100% - 3.6px));     /* 盘；盘和环之间的缝透着一成多的盘色 */
+  box-shadow: inset 0 0 0 2.2px var(--ef-round-bg), 0 3.5px 4.5px rgb(0 0 0 / .5);
+  opacity: var(--ef-a, 1);
+}
+.ef-round svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: var(--ef-a, 1); }
+.ef-round[aria-pressed="true"] { --ef-round-bg: #FCEB00; --ef-round-ink: #363635; }
+.ef-round[aria-pressed="true"]:where(:hover) { --ef-round-bg: #FCEC12; }
+.ef-round[aria-pressed="true"]:where(:active) { --ef-round-bg: #D3C83C; }
+/* 开关换状态的那一下没有过渡（脚本加、去 .is-snap，见 EF.toggle）；没点亮的键这时先回到静止的白 */
+.ef-round.is-snap { transition: none !important; }
+.ef-round.is-snap:not([aria-pressed="true"]) { --ef-round-bg: #FDFBFC; --ef-round-ink: #424041; }
+.ef-round.is-snap[aria-pressed="true"] { --ef-round-bg: #FCEB00; --ef-round-ink: #363635; }      /* 刚点亮的头两帧是不带悬停色的黄 */
+.ef-round .ef-round__on, .ef-round[aria-pressed="true"] .ef-round__off { display: none; }
+.ef-round[aria-pressed="true"] .ef-round__on { display: block; }
+.ef-round--plain { width: 40px; height: 40px; }
+.ef-round--plain { color: var(--ef-round-bg); }      /* 图标和盘 / 环同色 */
+.ef-round--plain::before { inset: .4px; background: var(--ef-round-bg); box-shadow: none; }
+.ef-round--cut::before { content: none; }             /* 盘连同镂空的图标一起画在 svg 里 */
+.ef-round--ghost::before { inset: 0; background: none; box-shadow: inset 0 0 0 2.55px var(--ef-round-bg); }
+
+/* 竖向分隔线 */
+.ef-vsep { position: absolute; width: 2px; background: linear-gradient(90deg, rgb(255 255 255 / .36) 0 1.5px, transparent 1.5px); opacity: var(--ef-a, 1); }
+
+/* ---------- 底部状态线 ----------
+   一条 14% 白的横线，正中断开，留给三个小图标；断口两边各一个小方块；线下面是几行极小的字 */
+.ef-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none; }
+.ef-foot::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 12px; height: 6px;       /* 线粗 2.25，方块 4.5 × 5.25，上下各比线多出 1.5 */
+  --l: rgb(255 255 255 / .14);
+  background:
+    linear-gradient(var(--l), var(--l)) 0 2px / calc(50% - 72px) 2.25px no-repeat,
+    linear-gradient(var(--l), var(--l)) calc(50% - 68.25px) .5px / 4.5px 5.25px no-repeat,
+    linear-gradient(var(--l), var(--l)) calc(50% + 68.25px) .5px / 4.5px 5.25px no-repeat,
+    linear-gradient(var(--l), var(--l)) 100% 2px / calc(50% - 72px) 2.25px no-repeat;
+  opacity: var(--ef-a, 1);
+}
+.ef-foot::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 2px; width: 556px; height: 54px; margin-left: -270px;
+  background:
+    url("assets/tex/foot-icons.png") 210px 0 / 120px 21px no-repeat,
+    url("assets/tex/foot-micro.png") 0 19.5px / 555px 31.5px no-repeat;
+  opacity: var(--ef-a, 1);
+}
+.ef-foot__net { position: absolute; left: 25.3px; bottom: 15px; display: flex; align-items: center; gap: 19px; color: #C7C0B7; font-size: 16px; pointer-events: auto; }
+.ef-foot__net svg { width: 14px; height: 13px; margin-right: 8px; }
+.ef-foot__net span { display: flex; align-items: center; opacity: var(--ef-a, 1); }
+.ef-foot__net span:first-child { color: #F8F4F2; }
+
+/* ---------- 逐层进场 ----------
+   列表里点了另一项时，详情那一栏当场清空，新内容一层一层地进来（逐帧量自录像 3 的 8.9–9.45）：
+   每层都是逐件渐显（只动 --ef-a），同时层里的字、图标、按钮从右边 25px 滑到位；底板（头带、搁物条）只渐显不动。
+   第一层 233ms；后面每层晚 46ms 开始、多用 35ms。渐显前大半段匀速、最后收慢；滑动一开始就很快，然后长长地收尾。
+   用法：层的根元素加 .ef-enter，--ef-i 写它是第几层（0 起）。整个元素都要滑的再加 .ef-enter--move；
+   只有里面一部分滑的（头带、搁物条），由组件自己的样式指定哪些子元素用 --ef-shift。重新播放、播完摘掉类：EF.enter()。 */
+@property --ef-shift { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.ef-enter {
+  --ef-enter-t: calc(var(--ef-i, 0) * 46ms - var(--ef-lead, 0ms));
+  --ef-enter-d: calc(233ms + var(--ef-i, 0) * 35ms);
+  animation:
+    ef-a-in var(--ef-enter-d) linear(0, .06, .13, .22, .31, .41, .51, .61, .7, .78, .85, .91, .96, .98, 1) var(--ef-enter-t) backwards,
+    ef-shift-in var(--ef-enter-d) linear(0, .177, .444, .64, .754, .826, .877, .916, .943, .964, .976, .988, .994, 1, 1) var(--ef-enter-t) backwards;
+}
+@keyframes ef-shift-in { from { --ef-shift: 25px; } to { --ef-shift: 0px; } }
+.ef-enter.ef-enter--move { transform: translateX(var(--ef-shift)); }
+/* 细线一类的小东西不渐显，闪两下出现：亮、半亮、灭、亮，一帧一个样，共 5 帧。--ef-flick-t 是晚多久开始（EF.flick） */
+.ef-flick { animation: ef-flick-in 83ms linear var(--ef-flick-t, 0ms) backwards; }
+@keyframes ef-flick-in { 0% { --ef-a: 0; } 20% { --ef-a: .9; } 40% { --ef-a: .47; } 60% { --ef-a: .03; } 80% { --ef-a: .88; } 100% { --ef-a: 1; } }
+/* 进页面（逐帧量自录像 3 的 6.45–7.0）：背景一帧就到位，然后各处分头进来。
+   详情栏和换选中项是同一套四层滑入，只是整页露出来时它已经走了三帧（EF.enter 的 lead 写 50，头带再早一帧写 67），底板（头带、搁物条）也跟着显出来；
+   列表里选中的那行走进场专用的扫入（.is-enter），其余各行从左边 16.5px 滑进来，一行比一行晚 52ms；角上的键从上方 18px 落下来（露出来时已经落了一小半）；底栏的按钮晚 58ms 从下方 4px 浮上来。
+   零件加 .ef-in：--ef-in-x / --ef-in-y 是起点相对终点的偏移，--ef-in-t 晚多久开始，--ef-in-d 时长（默认 183ms）。位移先快后慢；渐显默认同一条曲线，可用 --ef-in-ease 换。EF.in() 负责重播和摘类。 */
+@property --ef-in-p { syntax: "<number>"; inherits: true; initial-value: 0; }
+.ef-in {
+  translate: calc(var(--ef-in-x, 0px) * var(--ef-in-p)) calc(var(--ef-in-y, 0px) * var(--ef-in-p));
+  animation:
+    ef-a-in var(--ef-in-d, 183ms) var(--ef-in-ease, cubic-bezier(.5, 1, .89, 1)) var(--ef-in-t, 0ms) backwards,
+    ef-in-p var(--ef-in-d, 183ms) cubic-bezier(.5, 1, .89, 1) var(--ef-in-t, 0ms) backwards;
+}
+@keyframes ef-in-p { from { --ef-in-p: 1; } to { --ef-in-p: 0; } }
+.ef-plate-in::before { animation: ef-plate-in 183ms cubic-bezier(.5, 1, .89, 1) backwards; }
+@keyframes ef-plate-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ef-enter, .ef-flick, .ef-in, .ef-plate-in::before, .ef-row.is-in, .ef-row.is-in.is-enter, .ef-row.is-in *, .ef-row.is-in::after { animation-duration: 1ms; animation-delay: 0ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-dialog[data-state="open"], .ef-dialog[data-state="open"] .ef-in, .ef-scrim[data-state="open"] { animation-duration: 1ms; animation-delay: 0ms; }
+}
+
+/* ---------- 图标 ----------
+   一套通用图标（endfield-icons.js；单个文件在 assets/icons/，sprite 是 assets/icons.svg，都由 tools/icons/build.py 生成）：
+   实心剪影，跟文字颜色走，第二个面是同色 50%。<i data-ef-icon="play"></i> 会被换成 <svg class="ef-ico">。
+   尺寸用 --ef-ico（默认 24px）；放进圆键和按钮的图标盘里自动取合适的大小。 */
+.ef-ico { display: inline-block; flex: none; width: var(--ef-ico, 24px); height: var(--ef-ico, 24px); fill: currentColor; vertical-align: -.22em; }
+[data-ef-icon] { display: contents; }
+.ef-round .ef-ico { inset: 0; margin: auto; width: 50%; height: 50%; }
+.ef-btn__disc .ef-ico { width: 62.5%; height: 62.5%; margin: 18.75%; }
+
+/* ==========================================================================
+   设置页长出来的件（对的是录像 4）：毛玻璃条、分区标题、图标页签、下拉、分段开关、滑条、量条、整块换内容
+   ========================================================================== */
+:root {
+  /* 「弹出」：下拉面板一类的小浮层淡入 / 淡出的 133ms 曲线（淡出就是倒着用） */
+  --ef-pop: linear(.12, .34 12.5%, .53 25%, .69 37.5%, .81 50%, .9 62.5%, .97 75%, .99 87.5%, 1);
+  /* 「换内容」：页签切换后新内容整块渐显的 167ms 曲线，前七成匀速，最后放慢 */
+  --ef-swap: linear(0, .05 10%, .17 20%, .3 30%, .44 40%, .58 50%, .72 60%, .88 70%, .94 80%, .98 90%, 1);
+}
+
+/* ---------- 毛玻璃条 ----------
+   半透明的灰板压在模糊的场景上：底下透过 58%，叠 42% 的 #606060，四周一圈 2px 的亮边（17% 白）。
+   左端一片点阵、左半边隐约的等高线、右端一小段斜纹，都很淡，只为了让大面积的灰不发闷。
+   渐显时板、亮边、纹理各自乘 --ef-a（不能整组变透明：那样毛玻璃会在渐显途中失效）。 */
+.ef-glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: 3px;
+  background: rgb(96 96 96 / calc(.42 * var(--ef-a, 1)));
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / calc(.17 * var(--ef-a, 1)));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.ef-glass:has([data-open]) { z-index: 20; }      /* 里面有展开的下拉面板时，整条抬到别的条上面 */
+.ef-glass--deep { background: rgb(64 64 64 / calc(.5 * var(--ef-a, 1))); box-shadow: inset 0 0 0 2px rgb(255 255 255 / calc(.13 * var(--ef-a, 1))); }
+.ef-glass::before, .ef-glass::after { content: ""; position: absolute; z-index: -1; pointer-events: none; opacity: var(--ef-a, 1); }
+.ef-glass::before {      /* 点阵，从左往右渐隐 */
+  inset: 2px;
+  background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / .05) 0 1.1px, transparent 1.7px) 2px 1px / 5.25px 5.25px;
+  -webkit-mask: linear-gradient(90deg, #000 0, rgb(0 0 0 / .6) 6%, transparent 24%), linear-gradient(270deg, rgb(0 0 0 / .5) 0, transparent 5%);
+  mask: linear-gradient(90deg, #000 0, rgb(0 0 0 / .6) 6%, transparent 24%), linear-gradient(270deg, rgb(0 0 0 / .5) 0, transparent 5%);
+}
+.ef-glass::after {       /* 等高线（左半边）和右端的斜纹 */
+  inset: 2px;
+  background:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / .05) 0 1.6px, transparent 1.6px 4.4px) 100% 0 / 20px 100% no-repeat,
+    linear-gradient(90deg, rgb(255 255 255 / .12) 60%, transparent) 0 0 / 780px 100% no-repeat;
+  -webkit-mask: var(--ef-tex-contour) 0 42% / 780px 158px no-repeat, linear-gradient(#000, #000) 100% 0 / 20px 100% no-repeat;
+  mask: var(--ef-tex-contour) 0 42% / 780px 158px no-repeat, linear-gradient(#000, #000) 100% 0 / 20px 100% no-repeat;
+}
+
+/* ---------- 设置项：一条毛玻璃，左边标签，右边一个控件 ---------- */
+.ef-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 77px;
+  padding: 0 22px 0 45px;
+  font-size: 24px;
+  line-height: 1;
+  color: #F2F2F2;
+}
+.ef-field__label { opacity: var(--ef-a, 1); white-space: nowrap; }
+.ef-field__label em { font-style: normal; margin-left: 20px; }      /* 标签后面带颜色的状态词 */
+.ef-field__ctl { flex: none; width: 400px; }
+.ef-field--slim { height: 56px; }
+
+/* ---------- 分区标题：黄竖条 + 黄字，底下一条贯穿的细线，线尾一串小方块 ---------- */
+.ef-heading {
+  margin: 0;
+  position: relative;
+  height: 28px;
+  padding-left: 14px;
+  font-size: 23.5px;
+  line-height: 26px;
+  font-weight: 500;
+  color: #FBF61B;
+  white-space: nowrap;
+}
+.ef-heading > span { opacity: var(--ef-a, 1); }
+.ef-heading::before { content: ""; position: absolute; left: 0; top: 0; width: 6px; height: 28px; background: #FBFA19; opacity: var(--ef-a, 1); }
+.ef-heading::after {
+  content: "";
+  position: absolute;
+  left: 16px; right: 0; bottom: -3px; height: 5px;
+  background:
+    linear-gradient(rgb(255 255 255 / .36), rgb(255 255 255 / .36)) 0 1.5px / calc(100% - 82px) 1.5px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 98 6' fill='%23777775'%3E%3Cpath d='M0 5.5 3 .5h2.5l-3 5zM5 5.5 8 .5h2.5l-3 5zM14 1.5h6v3h-6zM23 1.5h16v3H23zM42 1.5h6v3h-6zM51 1.5h16v3H51z'/%3E%3Cpath d='M74 0h11v6H74zm2 2v2h7V2zM87 0h11v6H87zm2 2v2h7V2z' fill-rule='evenodd'/%3E%3C/svg%3E") 100% 0 / 73.5px 4.5px no-repeat;
+  opacity: var(--ef-a, 1);
+}
+
+/* ---------- 图标页签带 ----------
+   一条斜纹带（两头渐隐）上排一行图标。选中的那格是一块黄（比别的格宽、底边圆角），图标变深色；
+   悬停的格提亮两成。换页签（逐帧量自录像 4 的 4.367）：旧的黄块当帧消失，新的黄块从上沿落下来（67ms，起手已经露出五成多），
+   图标的颜色 133ms 匀速换过去；相邻两格之间有一道短竖线，挨着选中格的那道不画。 */
+.ef-tabs {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: 79px;
+  isolation: isolate;
+  clip-path: inset(0 -200px -4px);
+}
+.ef-tabs::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 379px);
+  z-index: -2;
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / .133) 0 2.2px, transparent 2.2px 4.4px), rgb(14 14 14 / .55);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  opacity: var(--ef-a, 1);
+}
+.ef-tabs__tab {
+  position: relative;
+  flex: none;
+  width: 82px;
+  height: 79px;
+  display: grid;
+  place-items: center;
+  color: #FDFDFD;
+  background: linear-gradient(rgb(255 255 255 / .2), rgb(255 255 255 / .2)) 0 50% / 1.5px 22px no-repeat;
+  transition: color 133ms linear;
+  --ef-ico: 34px;
+}
+.ef-tabs__tab > * { position: relative; opacity: var(--ef-a, 1); }
+.ef-tabs__tab:first-of-type, .ef-tabs__tab:hover, .ef-tabs__tab:hover + .ef-tabs__tab { background-image: none; }
+/* 选中格两侧的分隔线照画，压在黄块上是两道更浅的黄（量自录像 5 的 1.0、20.0 和录像 4 的 8.0、16.0：蓝色通道抬高约 30 级） */
+.ef-tabs__tab[aria-selected="true"]:not(:first-of-type), .ef-tabs__tab[aria-selected="true"] + .ef-tabs__tab:not(:hover) { background-image: linear-gradient(rgb(255 255 255 / .12), rgb(255 255 255 / .12)); }
+.ef-tabs__tab::before {      /* 悬停的提亮 */
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  z-index: -1;
+  background: rgb(255 255 255 / .2);
+  opacity: 0;
+  transition: opacity 100ms linear;
+}
+.ef-tabs__tab:hover::before { opacity: var(--ef-a, 1); transition-duration: 83ms; }
+.ef-tabs__tab[aria-selected="true"] { color: #161616; }
+.ef-tabs__tab.is-in { animation: ef-tab-ink 117ms linear backwards; }      /* 新选中的图标：换格的那一帧已经是中灰，再匀速压到深色 */
+@keyframes ef-tab-ink { from { color: #808080; } }
+.ef-tabs__tab[aria-selected="true"]::before { opacity: 0; }
+.ef-tabs__tab::after {       /* 黄块 */
+  content: "";
+  position: absolute;
+  left: -8px; right: -8px; top: 0; height: 80px;
+  z-index: -1;
+  border-radius: 0 0 8px 8px;
+  /* 黄块上有一层等高线（比底色暗 1%–20% 的细线，一道粗的），跟着黄块走：四个不同页签的黄块对齐后纹理一致。贴图只有线（黑 + 透明度），底色仍由变量给 */
+  background: url("assets/tex/tab-contour.png") 0 0 / 100% 100% no-repeat, var(--ef-yellow);
+  display: none;
+  opacity: var(--ef-a, 1);
+}
+.ef-tabs__tab[aria-selected="true"]::after { display: block; }
+.ef-tabs__tab.is-in::after { animation: ef-tab-drop 67ms linear backwards; }
+@keyframes ef-tab-drop { 0% { translate: 0 -43%; } 25% { translate: 0 -26%; } 50% { translate: 0 -9%; } 75% { translate: 0 -2%; } 100% { translate: 0 0; } }
+/* 页签带两头的按键提示（Q / E） */
+.ef-key {
+  flex: none;
+  align-self: center;
+  width: 23px; height: 23px;
+  margin: 0 24px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .3);
+  background: rgb(255 255 255 / .08);
+  font-size: 12px; line-height: 23px; text-align: center;
+  color: #E0E0E0;
+  opacity: var(--ef-a, 1);
+}
+
+/* ---------- 整块换内容 ----------
+   页签切换时（逐帧量自录像 4 的 4.367、14.133）：旧内容当帧消失，空 3–5 帧，新内容整块渐显，不位移、不逐行错开。
+   进页面也是这一套，只是曲线换成先快后慢（整页 183ms）。脚本见 EF.swap。 */
+.ef-swap-in { animation: ef-a-in var(--ef-swap-d, 167ms) var(--ef-swap) var(--ef-swap-t, 67ms) backwards; }
+.ef-page-in { animation: ef-a-in 183ms var(--ef-out-quad) var(--ef-swap-t, 0ms) backwards; }
+
+/* ---------- 下拉框 ----------
+   触发器是一颗白色的胶囊（和白按钮同一套反馈：悬停压成中灰、字反白；按下再暗、字回深色；松开当帧回白再重新走悬停）。
+   面板从触发器的腰线往下垂，压在触发器后面；淡入 / 淡出 133ms，不位移（逐帧量自录像 4 的 9.85、10.867）。
+   选中的那项是一条深灰，左端一根白条、右端一个对勾，比别的项高出半行缝；别的项之间一道细线。 */
+.ef-select { position: relative; width: 400px; height: 50px; font-size: 22px; line-height: 1; opacity: var(--ef-a, 1); }
+.ef-select__btn {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0 56px 0 25px;
+  border-radius: 25px;
+  background: #EDEBEC;
+  color: #3A3839;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color 108ms linear, color 108ms linear;
+}
+.ef-select__btn::after {     /* 箭头 */
+  content: "";
+  position: absolute;
+  right: 17px; top: 50%;
+  width: 15px; height: 8px;
+  margin-top: -4px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.ef-select__btn:where(:hover), :where(.ef-select[data-open=""]) .ef-select__btn { background: #8E8E8E; color: #FFFFFF; }      /* 面板开着时保持悬停色；再按下去照样变暗 */
+.ef-select__btn:hover:not(:active) { transition-duration: 83ms; transition-timing-function: cubic-bezier(.42, 0, .58, 1); }
+.ef-select__btn:where(:active) { background: #707070; color: #373737; }
+.ef-select__btn.is-snap { transition: none !important; background: #EDEBEC !important; color: #3A3839 !important; }
+.ef-select[data-open=""] .ef-select__btn::after { rotate: 180deg; }
+.ef-select__menu {
+  position: absolute;
+  left: 0; right: 0; top: 25px;
+  z-index: 1;
+  display: none;
+  padding: 37px 0 9px;
+  border-radius: 0 0 5px 5px;
+  background: #D3D1D2;
+  box-shadow: 0 3px 5px rgb(0 0 0 / .45);
+}
+.ef-select--up .ef-select__menu { top: auto; bottom: 25px; padding: 9px 0 37px; border-radius: 5px 5px 0 0; box-shadow: 0 -2px 5px rgb(0 0 0 / .4); }
+.ef-select[data-open] { z-index: 20; }
+.ef-select[data-open] .ef-select__menu { display: block; animation: ef-fade-in 133ms var(--ef-pop) -17ms backwards; }
+.ef-select[data-open="closing"] .ef-select__menu { animation: ef-fade-out 133ms var(--ef-pop) both; pointer-events: none; }
+@keyframes ef-fade-in { from { opacity: 0; } }
+@keyframes ef-fade-out { to { opacity: 0; } }
+.ef-select__opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 59px;
+  padding: 0 27px;
+  isolation: isolate;
+  color: #4A4849;
+  text-align: left;
+  white-space: nowrap;
+}
+/* 选项的悬停（逐帧量自录像 5 的 40.3–42.7）：底从面板的灰匀速亮到白，100ms；移开同样 100ms 匀速回去。按住时匀速压暗（每帧约 14 级）。
+   选中另一项（31.867）：松开的那一帧触发器上的字就换了，面板同时开始淡出。 */
+.ef-select__opt::before { content: ""; position: absolute; inset: 1px 0 7px; z-index: -1; transition: background-color 100ms linear; }
+.ef-select__opt::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background: #C8C6C7; }
+.ef-select__opt:last-child::after { content: none; }
+.ef-select__opt:hover::before { background: #FDFBFC; }
+.ef-select__opt:not([aria-selected="true"]):active::before { background: #999999; transition-duration: 108ms; }
+.ef-select__opt[aria-selected="true"] { color: #FFFFFF; }
+.ef-select__opt[aria-selected="true"] > span { translate: 0 -3.5px; }
+.ef-select__opt[aria-selected="true"]::before {
+  background:
+    linear-gradient(#FFF, #FFF) 3px 50% / 3.75px 25px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 11'%3E%3Cpath d='M1 5.6 5 9.4 13 1.4' fill='none' stroke='%23FFF' stroke-width='2.4'/%3E%3C/svg%3E") calc(100% - 16px) 50% / 13px 10px no-repeat,
+    #5F5F5F;
+}
+
+/* ---------- 分段开关 ----------
+   深灰的槽里一块白：白块比半格宽 18px，盖过中线压到另一半上；字各自在自己那半格里居中，选中的深色、没选中的浅灰。
+   换边（逐帧量自录像 5 的 10.95–11.13）：白块宽度不变，183ms 滑过去——第一帧只动 8%，第二、三帧各走四分之一，之后长长地收尾。
+   指针停在没选中的那一项上时，整条槽提亮（90 → 125，三帧匀速）；按住时 108ms 匀速暗回去。 */
+.ef-seg {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: 400px;
+  height: 52px;
+  border-radius: 26px;
+  background: #5A5A5A;
+  font-size: 22px;
+  isolation: isolate;
+  opacity: var(--ef-a, 1);
+  --ef-seg-i: 0;
+  --ef-seg-n: 2;
+}
+.ef-seg::before {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  left: calc(var(--ef-seg-i) * 100% / var(--ef-seg-n) - min(var(--ef-seg-i), 1) * 18px);
+  width: calc(100% / var(--ef-seg-n) + (min(var(--ef-seg-i), 1) + min(var(--ef-seg-n) - 1 - var(--ef-seg-i), 1)) * 18px);
+  z-index: -1;
+  border-radius: 26px;
+  background: #EDEBEC;
+  --ef-seg-slide: linear(0, .079, .353, .607, .744, .835, .898, .939, .964, .981, .99, .998, 1);
+  transition: left 200ms var(--ef-seg-slide), width 200ms var(--ef-seg-slide);
+}
+.ef-seg { transition: background-color 108ms linear; }
+.ef-seg:has(.ef-seg__opt[aria-pressed="false"]:hover) { background: #7D7D7D; transition-duration: 50ms; }
+.ef-seg:has(.ef-seg__opt[aria-pressed="false"]:active) { background: #616161; transition-duration: 108ms; }
+.ef-seg__opt { color: #ACACAC; transition: color 100ms linear; }
+.ef-seg__opt:hover { color: #D6D6D6; }
+.ef-seg__opt[aria-pressed="true"] { color: #454344; }
+
+/* ---------- 滑条（设置页的款） ----------
+   细槽 + 白色的胶囊钮：钮左边的槽是亮的，右边是暗的；钮一档一档地跳，不补间（逐帧量自录像 4 的 5.48–6.78）。
+   钮悬停、按住都是同一档灰 #797979，离开 100ms 匀速回白。数值在右端，当帧跟着变。 */
+.ef-range {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 400px;
+  height: 50px;
+  opacity: var(--ef-a, 1);
+  --ef-range-p: 1;
+  touch-action: none;
+  cursor: pointer;
+}
+.ef-range__icon { flex: none; width: 30px; height: 30px; margin-right: 15px; color: #FDFBFC; --ef-ico: 30px; }
+.ef-range__icon > :nth-child(2), .ef-range.is-zero .ef-range__icon > :nth-child(1) { display: none; }
+.ef-range.is-zero .ef-range__icon > :nth-child(2) { display: inline-block; }
+.ef-range__track { position: relative; flex: 1; height: 17px; }
+.ef-range__track::before {
+  content: "";
+  position: absolute;
+  left: 1px; right: 0; top: 6px; height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #CFCFCE calc(var(--ef-range-p) * (100% - 50px) + 25px), #636363 0);
+}
+.ef-range__thumb {
+  position: absolute;
+  top: 0;
+  left: calc(var(--ef-range-p) * (100% - 50px));
+  width: 50px; height: 17px;
+  border-radius: 9px;
+  background: #FEFCFD;
+  box-shadow: 0 0 0 .75px rgb(0 0 0 / .3);
+  transition: background-color 100ms linear;
+}
+.ef-range:hover .ef-range__thumb, .ef-range.is-drag .ef-range__thumb { background: #797979; transition: background-color 133ms var(--ef-out-quad); }
+.ef-range__value { flex: none; width: 46px; text-align: right; font-size: 22px; line-height: 1; color: #F6F6F6; }
+
+/* ---------- 量条：带刻度的进度 / 占用条 ----------
+   两头各一个小括号，条身每 20% 一道暗刻度；填充的颜色由 --ef-meter-color 给，没填的部分是半透明的灰。 */
+.ef-meter {
+  position: relative;
+  width: 498px;
+  height: 10px;
+  margin: 0 8px;
+  opacity: var(--ef-a, 1);
+  --ef-meter-p: .5;
+  --ef-meter-color: #FD7D7D;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(20% - 1.5px), rgb(0 0 0 / .42) calc(20% - 1.5px) 20%) 0 0 / calc(100% + 1.5px) 100%,
+    linear-gradient(90deg, var(--ef-meter-color) calc(var(--ef-meter-p) * 100%), rgb(255 255 255 / .22) 0);
+}
+.ef-meter::before, .ef-meter::after {
+  content: "";
+  position: absolute;
+  top: -3px; bottom: -3px;
+  width: 4px;
+  border: 1.5px solid rgb(255 255 255 / .34);
+}
+.ef-meter::before { left: -8px; border-right: 0; }
+.ef-meter::after { right: -8px; border-left: 0; }
+
+/* ---------- 滚动的视口：上下两头渐隐（内容滚出去时是淡掉的，不是被一刀切掉）。滚轮的手感见 EF.wheel ---------- */
+.ef-viewport { overflow: hidden; -webkit-mask: linear-gradient(#000 calc(100% - 44px), transparent); mask: linear-gradient(#000 calc(100% - 44px), transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-swap-in, .ef-page-in, .ef-tabs__tab.is-in, .ef-tabs__tab.is-in::after, .ef-select[data-open] .ef-select__menu { animation-duration: 1ms; animation-delay: 0ms; }
+  .ef-seg::before { transition: none; }
+}
+.ef-field .ef-range { position: relative; top: -4px; }      /* 原作里滑条整体比条的中线高 4px */
+
+/* ==========================================================================
+   仓库页长出来的件（录像 2 的仓库、简易制作，录像 1 的语音记录）
+   ========================================================================== */
+
+/* ---------- 白色小件的边 ----------
+   浮在画面上的白色小件（工具胶囊、下拉触发器、分段开关的白块）贴边有一圈亮沿，外面一圈很淡的暗影，
+   压在浅色面板上也分得出边。悬停压成中灰以后亮沿只剩一点点。 */
+.ef-select { border-radius: 999px; box-shadow: 0 0 4px rgb(0 0 0 / .3); }
+.ef-select__btn { box-shadow: inset 0 0 0 1.5px var(--ef-rim, rgb(255 255 255 / .8)); transition-property: background-color, color, box-shadow; }
+.ef-select__btn:where(:hover), :where(.ef-select[data-open=""]) .ef-select__btn { --ef-rim: rgb(255 255 255 / .07); }
+.ef-seg::before { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .8), 0 0 4px rgb(0 0 0 / .3); }
+
+/* ---------- 工具胶囊 ----------
+   白色小胶囊，字靠左、图标裸放在右端（没有图标盘、没有引导线）。用在「对当前这一栏做一件事」的地方：一键存放、整理、全选、导出。
+   反馈和下拉触发器是同一套（逐帧量自录像 2 的 35.3–38.5）：悬停 83ms 慢-快-慢压成中灰、字和图标反白；
+   按下 108ms 匀速再暗 30 级、字回深色；松开当帧回白再重新走悬停；移开 100ms 匀速回白。胶囊外面不动。
+   .ef-chip--icon 是只有图标的圆键（筛选）。 */
+.ef-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  height: 43px;
+  min-width: 208px;
+  padding: 0 13px 0 21px;
+  border-radius: 22px;
+  background: #EDEBEC;
+  color: #3F3D3E;
+  font-size: 20.6px;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1.5px var(--ef-rim, rgb(255 255 255 / .8)), 0 0 4px rgb(0 0 0 / .3);
+  opacity: var(--ef-a, 1);
+  --ef-ico: 38px;
+  transition: background-color 100ms linear, color 100ms linear, box-shadow 100ms linear;
+}
+.ef-chip:where(:hover) { background: #8E8E8E; color: #FFFFFF; --ef-rim: rgb(255 255 255 / .07); }
+.ef-chip:hover:not(:active) { transition-duration: 83ms; transition-timing-function: cubic-bezier(.42, 0, .58, 1); }
+.ef-chip:where(:active) { background: #707070; color: #373737; transition-duration: 108ms; }
+.ef-chip.is-snap { transition: none !important; background: #EDEBEC !important; color: #3F3D3E !important; --ef-rim: rgb(255 255 255 / .8) !important; }
+.ef-chip--icon { justify-content: center; min-width: 0; width: 43px; padding: 0; --ef-ico: 25px; }
+
+/* ---------- 下拉框的小号、往上开、带副键 ----------
+   小号（.ef-select--sm）：高 43，放在工具栏里；面板每项 48。往上开（.ef-select--up）：面板从触发器腰线往上长，贴着屏幕下沿的工具栏用。
+   副键（.ef-select__side）：和触发器拼成一颗胶囊，中间一道短竖线，各管各的悬停——「按什么排 + 升降序」这种成对的选择。
+   开合的时间和设置页那颗一样（逐帧量自录像 2 的 41.8–43.5：淡入 49/67/78/86/94/98，淡出 75/58/45/25/14/6/1）。 */
+.ef-select--sm { width: 440px; height: 43px; font-size: 20.5px; }
+.ef-select--sm .ef-select__btn { padding: 0 48px 0 20px; border-radius: 22px; }
+.ef-select--sm .ef-select__btn::after { right: 19.5px; width: 17px; height: 9px; margin-top: -4.5px; }
+.ef-select--sm .ef-select__menu { top: 21px; padding: 37px 0 15px; background: #D0CECF; }
+.ef-select--sm.ef-select--up .ef-select__menu { top: auto; bottom: 21px; padding: 15px 0 37px; border-radius: 7px 7px 0 0; }
+.ef-select--sm .ef-select__opt { height: 48px; padding: 0 44px 8px 16px; }
+.ef-select--sm .ef-select__opt::before { inset: 0 0 8px; }
+.ef-select--sm .ef-select__opt::after { height: 2px; }
+.ef-select--sm .ef-select__opt[aria-selected="true"] > span { translate: 0 0; }
+.ef-select--sm .ef-select__opt[aria-selected="true"]::before {
+  background:
+    linear-gradient(#FFF, #FFF) 5px 50% / 2.5px 30px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 16'%3E%3Cpath d='M1.5 8 8 14 20.5 1.8' fill='none' stroke='%23FFF' stroke-width='3'/%3E%3C/svg%3E") calc(100% - 21px) 50% / 22px 16px no-repeat,
+    #646464;
+}
+.ef-select:has(.ef-select__side) .ef-select__btn { right: var(--ef-side-w, 119px); width: auto; border-radius: 999px 0 0 999px; box-shadow: inset 1.5px 0 0 var(--ef-rim, rgb(255 255 255 / .8)), inset 0 1.5px 0 var(--ef-rim, rgb(255 255 255 / .8)), inset 0 -1.5px 0 var(--ef-rim, rgb(255 255 255 / .8)); }      /* 亮沿只画外侧三边，拼缝那边不画 */
+.ef-select__side {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(var(--ef-side-w, 119px) - 1.5px);
+  padding: 0 13px 0 24px;
+  border-radius: 0 999px 999px 0;
+  background: #EDEBEC;
+  color: #3A3839;
+  white-space: nowrap;
+  box-shadow: inset -1.5px 0 0 var(--ef-rim, rgb(255 255 255 / .8)), inset 0 1.5px 0 var(--ef-rim, rgb(255 255 255 / .8)), inset 0 -1.5px 0 var(--ef-rim, rgb(255 255 255 / .8));
+  --ef-ico: 28px;
+  transition: background-color 100ms linear, color 100ms linear, box-shadow 100ms linear;
+}
+.ef-select__side::before {     /* 和触发器之间的那道短竖线，画在缝里 */
+  content: "";
+  position: absolute;
+  left: -1.5px; top: 50%;
+  width: 1.5px; height: 26px;
+  margin-top: -13px;
+  background: #989697;
+}
+.ef-select:has(.ef-select__side) { background: #EDEBEC; }
+.ef-select__side:where(:hover) { background: #8E8E8E; color: #FFFFFF; --ef-rim: rgb(255 255 255 / .07); }
+.ef-select__side:hover:not(:active) { transition-duration: 83ms; transition-timing-function: cubic-bezier(.42, 0, .58, 1); }
+.ef-select__side:where(:active) { background: #707070; color: #373737; transition-duration: 108ms; }
+.ef-select__side.is-snap { transition: none !important; background: #EDEBEC !important; color: #3A3839 !important; }
+.ef-select__side[aria-pressed="true"] .ef-ico { scale: 1 -1; }
+
+/* ---------- 入口胶囊 ----------
+   深灰的胶囊，左端一个比胶囊还高的白色大图标（上下各冒出去一截），标题，后面一对尖括号表示「进去是另一页」；
+   右上角可以挂一个橙色菱形角标（有新东西）。用在「从这里进到另一个功能」的地方：进制作台、进详情、进播放队列。
+   悬停只有本体提亮（117ms 匀速，80 → 122），图标和字不动；按住时本体 83ms 压到近黑（先慢后快），等高线和字留着，一直按着就一直是黑的；
+   松开那一帧开始页面转场。悬停逐帧量自录像 2 的 43.5–44.6，按住量自录像 6 的 8.3–12.7（按了将近四秒）。 */
+.ef-entry {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 43px;
+  padding: 0 41px 0 34px;
+  border-radius: 22px;
+  background: #4E4E4E;
+  color: #FFFFFF;
+  font-size: 20.5px;
+  line-height: 1;
+  white-space: nowrap;
+  isolation: isolate;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 0 9px rgb(0 0 0 / .42);
+  opacity: var(--ef-a, 1);
+  --ef-ico: 66px;
+  transition: background-color 117ms linear;
+}
+.ef-entry::before {      /* 字后面一片稍亮的雾 + 等高线 + 字底下一行小装饰 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / .2) 0 1.5px, transparent 1.5px 3px) 149px 32px / 10.5px 4px no-repeat,
+    repeating-linear-gradient(90deg, rgb(255 255 255 / .16) 0 5px, transparent 5px 6.5px) 121px 32px / 25px 4px no-repeat,
+    radial-gradient(52px 30px at 47% 62%, rgb(255 255 255 / .13), transparent);
+}
+.ef-entry::after {       /* 尖括号 */
+  content: "";
+  flex: none;
+  width: 16px; height: 17px;
+  margin-left: 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 17'%3E%3Cpath d='M1 1.5 7.4 8.5 1 15.5M8 1.5 14.4 8.5 8 15.5' fill='none' stroke='%23C9C9C9' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.ef-entry > .ef-ico, .ef-entry > [data-ef-icon] > .ef-ico { margin: -12px 8.5px -12px -6.5px; }
+.ef-entry:where(:hover) { background: #777777; }
+.ef-entry:where(:active) { background: #020202; transition: background-color 83ms linear(0, .13, .31, .54, .88, 1); }
+/* 橙色菱形角标：实心小菱形外面套一圈细线。挂在入口、页签、格子的右上角，表示「有新东西 / 没看过」 */
+.ef-badge {
+  position: absolute;
+  right: 6.5px; top: -9.5px;
+  width: 23px; height: 23px;
+  box-sizing: border-box;
+  border: 1.5px solid rgb(255 122 0 / .8);
+  border-radius: 2px;
+  rotate: 45deg;
+  opacity: var(--ef-a, 1);
+  pointer-events: none;
+}
+.ef-badge::before { content: ""; position: absolute; inset: 3.5px; border-radius: 2.5px; background: #FF7A00; }
+
+/* ---------- 提示条 ----------
+   一句话的系统提示：屏幕上方居中一条半透明的黑带，不挡操作，自己消失。用在「刚才那一下的结果」上：已满、已复制、没有可领的。
+   出场：黑带从中线往两边拉开（133ms，第三帧就到八成），拉满之后字闪两下亮起来；停 2.3 秒；
+   收场：字先当帧消失，黑带往中线收（133ms，先慢后快）。黑带本身不淡入淡出。逐帧量自录像 2 的 36.317–38.95。脚本见 EF.toast。 */
+.ef-toast {
+  position: absolute;
+  left: 50%; top: 167px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 34px;
+  min-width: 609px;
+  padding: 0 69px 0 63px;
+  translate: -50% 0;
+  color: #FFFFFF;
+  font-size: 20.5px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  isolation: isolate;
+}
+.ef-toast::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .75)) 22px 4.5px / 2.25px 2.25px no-repeat,
+    linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .75)) 22px calc(100% - 5.25px) / 2.25px 2.25px no-repeat,
+    linear-gradient(rgb(255 255 255 / .75), rgb(255 255 255 / .75)) calc(100% - 22px) 4.5px / 2.25px 2.25px no-repeat,
+    repeating-linear-gradient(90deg, rgb(255 255 255 / .3) 0 1.5px, transparent 1.5px 3px, rgb(255 255 255 / .3) 3px 6px, transparent 6px 7.5px) calc(100% - 23px) calc(100% - 6px) / 38px 6px no-repeat,
+    rgb(21 21 21 / .425);
+  animation: ef-toast-open 133ms linear backwards;
+}
+.ef-toast > span { position: relative; top: -.5px; animation: ef-toast-ink 67ms linear 133ms backwards; }
+.ef-toast.is-out::before { animation: ef-toast-shut 133ms linear forwards; }
+.ef-toast.is-out > span { visibility: hidden; }
+@keyframes ef-toast-open {
+  0% { clip-path: inset(0 48%); } 12.5% { clip-path: inset(0 44.5%); } 25% { clip-path: inset(0 27%); } 37.5% { clip-path: inset(0 11%); }
+  50% { clip-path: inset(0 3%); } 62.5% { clip-path: inset(0 2%); } 75% { clip-path: inset(0 1%); } 100% { clip-path: inset(0 0); }
+}
+@keyframes ef-toast-shut {
+  0% { clip-path: inset(0 1%); } 12.5% { clip-path: inset(0 4%); } 25% { clip-path: inset(0 8%); } 37.5% { clip-path: inset(0 18%); }
+  50% { clip-path: inset(0 33%); } 62.5% { clip-path: inset(0 40.5%); } 75% { clip-path: inset(0 49%); } 100% { clip-path: inset(0 50%); }
+}
+@keyframes ef-toast-ink { 0% { opacity: .12; } 25% { opacity: .41; } 50% { opacity: .12; } 75% { opacity: .07; } 100% { opacity: 1; } }
+
+/* ---------- 深色条目 ----------
+   半透明的深灰长条：左端一块更深的座放图标（播放、序号、缩略图），标题白字，右端可以放次要信息，最右是很淡的条码装饰；每条下面一道短投影。
+   用在「一排可以点的同类东西」上：语音、曲目、存档、任务。悬停整条提亮（87 → 121，100ms 匀速），座的左沿多出一道暗边；按住 100ms 落到 98。
+   正在放 / 选中的那一条（aria-current="true"）：整条变成不透明的近黑（#2D2D2D），座和条身连成一片、中间只留一道细竖线，
+   标题底下多一小条黑色的标签，右端是一颗更深的状态胶囊（.ef-strip__tag，原作写「播放中」）和一块贴边的黄条，投影加重。
+   选中的过程：松开后标题当帧灭掉，深色从左往右刷过去（117ms；每一帧的形状直接取自原作，贴图 assets/tex/strip-wipe.png 竖排 8 格——先是一团淡影，再是直边、圆头、歪着的软边），刷完标题慢慢亮回来（约 480ms，先快后慢），
+   黄条在 150–217ms 淡入，状态胶囊 117–200ms 淡入、字在 217ms 闪一下、283ms 亮定。播完、或者正在放的时候点了另一条（录像 7 的 318.85、320.33、321.53）：旧的那条底色 7 帧淡回普通的样子，和新一条的刷过去同时开始；这里是 100ms，黄条、胶囊、标签当帧拿掉。
+   静止和悬停量自录像 1 的 647.2，按住和选中量自录像 7 的 288–300（语音记录）。 */
+.ef-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 67px;
+  padding-right: 139px;
+  background: rgb(75 75 73 / .85);
+  color: #FFFFFF;
+  font-size: 23.5px;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  box-shadow: 0 6px 6px -1px rgb(0 0 0 / .2);
+  transition: background-color 100ms linear;
+}
+.ef-strip__seat {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  margin-right: 14px;
+  background: rgb(0 0 0 / .3);
+  --ef-ico: 27px;
+  transition: background-color 100ms linear, box-shadow 100ms linear;
+}
+.ef-strip__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ef-strip__meta { flex: none; margin-left: 16px; color: rgb(255 255 255 / .62); font-size: 18px; }
+.ef-strip::after {       /* 条码 + 一行小字 */
+  content: "ENDFIELD";
+  position: absolute;
+  right: 10px; top: 22px;
+  width: 115px; height: 30px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  color: rgb(255 255 255 / .1);
+  font: 8px/1 var(--ef-num);
+  letter-spacing: .04em;
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / .1) 0 2px, transparent 2px 4px, rgb(255 255 255 / .1) 4px 5px, transparent 5px 8px, rgb(255 255 255 / .1) 8px 12px, transparent 12px 13.5px) 0 0 / 100% 15px no-repeat;
+  pointer-events: none;
+}
+.ef-strip:where(:hover) { background: rgb(115 115 113 / .85); }
+.ef-strip:where(:hover) .ef-strip__seat { background: rgb(0 0 0 / .4); box-shadow: inset 4.5px 0 0 rgb(0 0 0 / .15); }
+.ef-strip:where(:active) { background: rgb(88 88 86 / .85); }
+.ef-strip__tag { display: none; }
+.ef-strip[aria-current="true"] {
+  padding-right: 23px;
+  background: #2D2D2D;
+  box-shadow: 0 9px 9px -2px rgb(0 0 0 / .45);
+  animation: ef-strip-wipe 133ms steps(8, jump-none) backwards;
+}
+@keyframes ef-strip-wipe {
+  from { background: url("assets/tex/strip-wipe.png") 0 0 / 100% 800% no-repeat rgb(75 75 73 / .85); }
+  to { background: url("assets/tex/strip-wipe.png") 0 100% / 100% 800% no-repeat rgb(75 75 73 / .85); }
+}
+.ef-strip[aria-current="true"] .ef-strip__seat { background: linear-gradient(rgb(255 255 255 / .2), rgb(255 255 255 / .2)) 100% 50% / 1.5px 66% no-repeat; box-shadow: none; }
+.ef-strip[aria-current="true"]::before {        /* 标题底下的小黑标签 */
+  content: "";
+  position: absolute;
+  left: 82px; top: 45px;
+  width: 92px; height: 8px;
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / .7) 0 2.5px, transparent 2.5px 4px, rgb(255 255 255 / .7) 4px 5px, transparent 5px 8px) 3px 2px / 34px 4px no-repeat, #000000;
+  animation: ef-strip-ink 600ms cubic-bezier(.2, .6, .4, 1) backwards;
+}
+.ef-strip[aria-current="true"]::after {         /* 条码换成贴边的黄条 */
+  content: "";
+  right: 0; top: 0;
+  width: 15px; height: 100%;
+  background: var(--ef-yellow);
+  animation: ef-strip-end 217ms linear backwards;
+}
+.ef-strip[aria-current="true"] .ef-strip__title { translate: 0 -2px; }
+.ef-strip[aria-current="true"] :is(.ef-strip__title, .ef-strip__meta) { animation: ef-strip-ink 600ms cubic-bezier(.2, .6, .4, 1) backwards; }
+.ef-strip[aria-current="true"] .ef-strip__tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  margin-left: 16px;
+  padding: 0 26px;
+  border-radius: 14px;
+  background: #202020;
+  color: #FFFFFF;
+  font-size: 17px;
+  animation: ef-strip-tag 200ms linear backwards, ef-strip-tag-ink 283ms step-end backwards;
+}
+@keyframes ef-strip-ink { 0%, 19.5% { opacity: 0; } }
+@keyframes ef-strip-end { 0%, 69% { opacity: 0; } }
+@keyframes ef-strip-tag { 0%, 58.5% { opacity: 0; } }
+@keyframes ef-strip-tag-ink { 0% { color: transparent; } 76.5% { color: rgb(255 255 255 / .6); } 82.4% { color: transparent; } }
+.ef-strip__seat .ef-bars { height: 20px; gap: 3px; }
+.ef-strip__seat .ef-num { font-size: 19px; color: rgb(255 255 255 / .72); }
+
+/* ---------- 一排东西逐个进场 ----------
+   列表换内容时，旧内容当帧消失，新的一排从上到下一条条出来：每条比上一条晚一帧（17ms），
+   从右边 60px 处滑到位（350ms，指数减速：三帧就走完六成），同时 317ms 渐显（前七成匀速，最后放慢）。
+   逐帧量自录像 1 的 646.467 起。给容器加 .ef-cascade（或者调 EF.cascade），子元素的序号写在 --ef-i 里。 */
+.ef-cascade > * {
+  animation:
+    ef-a-fade 317ms linear(0, .02, .06, .14, .23, .32, .4, .48, .56, .64, .72, .78, .83, .87, .91, .94, .96, .97, .99, 1) calc(var(--ef-i, 0) * var(--ef-cascade-step, 17ms)) backwards,
+    ef-cascade-x 350ms var(--ef-out-expo) calc(var(--ef-i, 0) * var(--ef-cascade-step, 17ms)) backwards;
+}
+@keyframes ef-a-fade { from { opacity: 0; } }
+@keyframes ef-cascade-x { from { translate: var(--ef-cascade-x, 60px) var(--ef-cascade-y, 0px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-toast::before, .ef-toast > span, .ef-cascade > * { animation-duration: 1ms; animation-delay: 0ms; }
+}
+
+/* ---------- 线框条目：只有一圈细线的行，选中的那一行铺成白 ----------
+   量自录像 5 的唱片机页（298–305 秒）。一行 = 一圈 27% 白的细线 + 字；行高 60、行距 64，字从左 37 起。
+   悬停：底 100ms 匀速亮到 30% 的白，线亮到 43%；移开同样 100ms。按住：底 108ms 匀速暗下去。
+   选中（aria-current="true"，或 aria-selected="true"）——松开的那一帧起：
+     左边 12px 外的一根强调色竖条闪两下亮起来（167ms），两端各有一团同色的柔光；
+     白色从左往右铺：起手就占三成宽，先慢后快，283ms 铺满；同时这层白自己 167ms 从透明到不透明，没铺到的那一截还是悬停的灰；
+     字先留白（这时被白底吃掉），133ms 之后 167ms 匀速变深。
+   取消选中：白 67ms 淡掉，字当帧回白，竖条晚 50ms、用 83ms 淡掉。
+   竖条的颜色是这一页的主题色（原作那一页是淡紫），用 --ef-wire-accent 换。
+   竖条和柔光画在行的外面：外层要裁切（.ef-viewport）时，左边留 84px、右边留 60px 的余地（用内边距留）。 */
+.ef-wire {
+  --ef-wire-accent: #9E88FB;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 100%;
+  height: 60px;
+  padding: 0 20px 0 37px;
+  border-radius: 3px;
+  color: #FFFFFF;
+  font-size: 20.5px;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  isolation: isolate;
+  opacity: var(--ef-a, 1);
+  background-color: rgb(255 255 255 / 0);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .27);
+  transition: background-color 100ms linear, box-shadow 100ms linear;
+}
+.ef-wire + .ef-wire { margin-top: 4px; }
+.ef-wire__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ef-wire__meta { flex: none; margin-left: 16px; font-size: 17px; opacity: .6; }       /* 行尾的次要信息（原作那一页没有，推的） */
+.ef-wire::before {          /* 铺上来的白 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #FDFBFC;
+  opacity: 0;
+  transition: opacity 67ms linear;
+}
+.ef-wire::after {           /* 竖条 + 两端的柔光 */
+  content: "";
+  position: absolute;
+  inset: -6px -60px -6px -84px;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ef-wire-accent), var(--ef-wire-accent)) 72px 6px / 9px calc(100% - 12px) no-repeat,
+    radial-gradient(84px 36px at 78px 50%, color-mix(in srgb, var(--ef-wire-accent) 70%, transparent), color-mix(in srgb, var(--ef-wire-accent) 48%, transparent) 42%, transparent),
+    radial-gradient(60px 36px at calc(100% - 60px) 50%, color-mix(in srgb, var(--ef-wire-accent) 50%, transparent), color-mix(in srgb, var(--ef-wire-accent) 26%, transparent) 58%, transparent);
+  opacity: 0;
+  transition: opacity 83ms linear 50ms;
+}
+.ef-wire:where(:hover) { background-color: rgb(255 255 255 / .3); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .43); }
+.ef-wire:where(:active) { background-color: rgb(255 255 255 / .17); transition-duration: 108ms; }
+.ef-wire:is([aria-current="true"], [aria-selected="true"]) {
+  background-color: rgb(255 255 255 / .3);
+  color: #111111;
+  transition: background-color 100ms linear, box-shadow 100ms linear, color 167ms linear 133ms;
+}
+.ef-wire:is([aria-current="true"], [aria-selected="true"])::before {
+  opacity: 1;
+  transition: none;
+  animation:
+    ef-wire-wipe 283ms linear(0, .003, .008, .015, .025, .04, .06, .09, .122, .163, .215, .287, .387, .543, .785, .957, .993, 1) backwards,
+    ef-wire-white 167ms linear(0, .054, .086, .157, .254, .42, .595, .75, .886, .973, 1) backwards;
+}
+.ef-wire:is([aria-current="true"], [aria-selected="true"])::after {
+  opacity: 1;
+  transition: none;
+  animation: ef-wire-mark 167ms linear(.07, .24, .63, .29, .05, .7, .94, .3, .06, .7, 1) backwards;
+}
+@keyframes ef-wire-wipe { from { clip-path: inset(0 68% 0 0 round 3px); } to { clip-path: inset(0 0 0 0 round 3px); } }
+@keyframes ef-wire-white { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ef-wire-mark { from { opacity: 0; } to { opacity: 1; } }
+
+/* 角旗：贴在一行、一张卡右上角的黄色小旗，左端是尖的，往上冒 3px、往右冒 2px。用来标「新的 / 没看过」。字用 .ef-num。 */
+.ef-flag {
+  position: absolute;
+  right: -2px;
+  top: -3px;
+  z-index: 1;
+  height: 16px;
+  padding: 0 5px 0 11px;
+  background: var(--ef-yellow);
+  color: #222222;
+  font-size: 11.5px;
+  line-height: 16.5px;
+  letter-spacing: .03em;
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%);
+  opacity: var(--ef-a, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-wire::before, .ef-wire::after { animation-duration: 1ms !important; }
+}
+
+/* ==========================================================================
+   转场和整屏的演出（录像 1：进干员页、购买后获得物品）
+   方块转场、切片错位没有样式，只有脚本：EF.tiles、EF.glitch。
+   ========================================================================== */
+
+/* ---------- 获得展示层 ----------
+   一件事办成了（买到、领到、解锁、完成），整屏停下来告诉你。脚本见 EF.gain。分两拍：
+   第一拍「办成了」：页面当帧被模糊压暗（上浅下深），同时一层白幕从亮到暗退掉（100ms）；正中一个白色图标站在一条横贯全屏的细线上，
+     线从中间往两头拉开（指数减速），图标 420ms 里放大一成多、往上浮 9px；线下面是标题，标题下面一小条每帧都在变的碎块；背后一个很大很淡的圆环。
+   第二拍「得到了什么」（+600ms，当帧切换）：图标、线、标题整组挪到屏幕顶上，顶上压一条带点阵的暗带；正中出物品卡（三帧淡入），
+     卡的上方一道光柱亮一下退掉；圆环从小到大再放大一次（指数减速，半径 271）；两条斜线穿过圆心；左右两边各一条竖的引导线；
+     卡出来 200ms 后有一道反光扫过；最下面一个白色的确认圆键。
+   逐帧量自录像 1 的 186.483–187.8。颜色：压暗用 #1E1E1E，从上到下 0 → 81%；白幕最浓 45%（底部）。 */
+.ef-gain {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  color: #FFFFFF;
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  background: linear-gradient(rgb(30 30 30 / .05) 0, rgb(30 30 30 / .115) 17%, rgb(30 30 30 / .216) 28%, rgb(30 30 30 / .34) 38%, rgb(30 30 30 / .46) 49%, rgb(30 30 30 / .605) 59%, rgb(30 30 30 / .758) 69%, rgb(30 30 30 / .815) 80%);
+  --ef-gain-y: 50.9%;          /* 第一拍那条横线的高度（1080 高的画面里是 549.75） */
+  --ef-gain-accent: #FF8A00;
+}
+/* 收场（逐帧量自录像 5 的 510.4 和 512.717 两次）：层上的东西 133ms「消散」掉；压暗 + 模糊的底不跟着走，
+   再留约 0.6 秒（--ef-gain-linger），然后用 200ms 把页面还回来。在浅色页面上弹出时顶部不另外压暗（1012–1015 秒）。 */
+.ef-gain.is-out { animation: ef-fade-out 200ms var(--ef-out-quad) calc(133ms + var(--ef-gain-linger, 600ms)) forwards; pointer-events: none; }
+.ef-gain.is-out > * { animation: ef-fade-out 133ms var(--ef-dissolve) forwards !important; }
+.ef-gain__veil {         /* 白幕：亮一下，六帧退掉 */
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(255 255 255 / .05) 12%, rgb(255 255 255 / .4) 48%, rgb(255 255 255 / .45) 88%);
+  animation: ef-gain-veil 100ms linear forwards;
+  pointer-events: none;
+}
+@keyframes ef-gain-veil { 0% { opacity: 1; } 17% { opacity: .72; } 33% { opacity: .49; } 50% { opacity: .3; } 67% { opacity: .14; } 83% { opacity: .04; } 100% { opacity: 0; } }
+.ef-gain__ring {         /* 圆环：第一拍很大很淡；第二拍换成小的再放大一次 */
+  position: absolute;
+  left: 50%; top: var(--ef-gain-y);
+  width: 1694px; height: 1694px;
+  margin: -847px 0 0 -847px;
+  border: 1.5px solid rgb(255 255 255 / .1);
+  border-radius: 50%;
+  box-sizing: border-box;
+  animation: ef-gain-ring 400ms var(--ef-out-expo) backwards;
+  pointer-events: none;
+}
+@keyframes ef-gain-ring { from { scale: .3; } }
+.ef-gain__head {         /* 图标 + 横线 + 标题 + 碎块条，整组以横线为基准 */
+  position: absolute;
+  left: 0; right: 0; top: var(--ef-gain-y);
+  height: 0;
+  pointer-events: none;
+}
+.ef-gain__line {         /* 4.5 高的半透明白线，两头淡掉；第一帧就有四成长，13 帧长满 */
+  position: absolute;
+  left: 0; right: 0; top: -1px;
+  height: 5px;
+  background: linear-gradient(rgb(255 255 255 / var(--ef-gain-line-a, .39)) 90%, transparent 90%);
+  -webkit-mask: linear-gradient(90deg, rgb(0 0 0 / var(--ef-gain-line-end, 0)) 1%, #000 22%, #000 78%, rgb(0 0 0 / var(--ef-gain-line-end, 0)) 99%);
+  mask: linear-gradient(90deg, rgb(0 0 0 / var(--ef-gain-line-end, 0)) 1%, #000 22%, #000 78%, rgb(0 0 0 / var(--ef-gain-line-end, 0)) 99%);
+  animation: ef-gain-line 217ms linear(0, .384, .563, .666, .745, .807, .857, .898, .932, .959, .975, .987, .995, 1) -17ms backwards;
+}
+@keyframes ef-gain-line { from { scale: 0 1; } }
+.ef-gain__icon {
+  position: absolute;
+  left: 50%; bottom: 10px;
+  width: 104px; height: 104px;
+  margin-left: -52px;
+  display: grid;
+  place-items: end center;
+  filter: drop-shadow(0 7px 5px rgb(0 0 0 / .32));
+  transform-origin: 50% 100%;
+  animation: ef-gain-icon 420ms cubic-bezier(.2, .6, .3, 1) backwards;
+  --ef-ico: 104px;
+}
+.ef-gain__icon .ef-ico { margin-bottom: -12px; }
+@keyframes ef-gain-icon { from { scale: .89; translate: 0 9px; } }
+.ef-gain__title {
+  position: absolute;
+  left: 0; right: 0; top: 10px;
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: 0 2px 6px rgb(0 0 0 / .3);
+}
+.ef-gain__ticker {       /* 标题下面那条碎块：每两帧换一副样子，从中间几块长到一整条，再稀下去，半秒内淡完 */
+  position: absolute;
+  left: 50%; top: 42px;
+  width: 78px; height: 5px;
+  margin-left: -39px;
+  background:
+    repeating-linear-gradient(90deg, #FFF 0 3px, transparent 3px 7px, #FFF 7px 9px, transparent 9px 16px, #FFF 16px 22px, transparent 22px 25px, #FFF 25px 27px, transparent 27px 37px),
+    repeating-linear-gradient(90deg, transparent 0 5px, #FFF 5px 11px, transparent 11px 19px, #FFF 19px 21px, transparent 21px 29px);
+  opacity: 0;
+  animation: ef-gain-tick 267ms steps(1) infinite, ef-gain-tick-life 517ms linear backwards;
+}
+@keyframes ef-gain-tick {
+  0% { background-position: 0 0, 0 0; } 12.5% { background-position: -31px 0, -9px 0; } 25% { background-position: -58px 0, -20px 0; } 37.5% { background-position: -12px 0, -3px 0; }
+  50% { background-position: -77px 0, -15px 0; } 62.5% { background-position: -44px 0, -26px 0; } 75% { background-position: -89px 0, -6px 0; } 87.5% { background-position: -23px 0, -17px 0; }
+}
+@keyframes ef-gain-tick-life {
+  0% { opacity: .5; clip-path: inset(0 36%); } 40% { opacity: .55; clip-path: inset(0 0); } 62% { opacity: .5; clip-path: inset(0 14%); }
+  85% { opacity: .25; clip-path: inset(0 34%); } 100% { opacity: 0; clip-path: inset(0 44%); }
+}
+.ef-gain__mark, .ef-gain__note { position: absolute; visibility: hidden; pointer-events: none; }
+.ef-gain__mark {         /* 左引导线顶上的淡标记：放产品自己的记号 */
+  left: 82px; top: 23.2%;
+  opacity: .2;
+  --ef-ico: 52px;
+}
+.ef-gain__note {         /* 右引导线脚下的一小块微缩字：流水号、时间这类边角信息，只当纹理看 */
+  right: 70px; bottom: 23.6%;
+  width: 520px;
+  font: 400 12px/1.3 var(--ef-sans);
+  letter-spacing: .04em;
+  text-align: right;
+  white-space: pre-line;
+  opacity: .3;
+  scale: .42;
+  transform-origin: 100% 100%;
+}
+.ef-gain__top, .ef-gain__item, .ef-gain__guide, .ef-gain__ok { visibility: hidden; }
+
+/* 第二拍 */
+.ef-gain[data-phase="2"] { --ef-gain-y: 11.46%; }      /* 整组挪到顶上（横线 123.75） */
+.ef-gain[data-phase="2"] .ef-gain__line { animation: none; --ef-gain-line-a: .48; --ef-gain-line-end: .32; }
+.ef-gain[data-phase="2"] .ef-gain__icon { animation: none; scale: .91; }
+.ef-gain[data-phase="2"] .ef-gain__ticker {       /* 碎块条换成一小段斜纹，两头各一截短线 */
+  width: 114px; margin-left: -57px; top: 43px; height: 4px;
+  animation: none;
+  opacity: 1;
+  background:
+    linear-gradient(rgb(255 255 255 / .7), rgb(255 255 255 / .7)) 0 50% / 7px 1.5px no-repeat,
+    linear-gradient(rgb(255 255 255 / .7), rgb(255 255 255 / .7)) 100% 50% / 7px 1.5px no-repeat,
+    repeating-linear-gradient(115deg, rgb(255 255 255 / .6) 0 1.2px, transparent 1.2px 3.2px) 50% 0 / 78px 100% no-repeat;
+}
+.ef-gain__top {          /* 顶上一片很淡的点阵（往横线方向淡掉），线下面一层慢慢亮起来的雾。
+                            原作这里没有另外压暗——看着暗，是底下页面的顶栏本来就暗；页面顶部亮的时候给 --ef-gain-top 一个压暗色 */
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 330px;
+  background: linear-gradient(var(--ef-gain-top, transparent), transparent 124px);
+  pointer-events: none;
+}
+.ef-gain__top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 124px;
+  background: radial-gradient(circle, rgb(255 255 255 / .065) .9px, transparent 1.5px) 50% 7.35px / 10.75px 9.3px;
+  -webkit-mask: linear-gradient(#000 50%, transparent 96%);
+  mask: linear-gradient(#000 50%, transparent 96%);
+}
+.ef-gain__top::after {
+  content: "";
+  position: absolute;
+  inset: 124px 0 0;
+  background: linear-gradient(rgb(255 255 255 / .14), rgb(255 255 255 / .09) 45%, transparent);
+}
+.ef-gain[data-phase="2"] :is(.ef-gain__top, .ef-gain__item, .ef-gain__guide, .ef-gain__ok, .ef-gain__mark, .ef-gain__note) { visibility: visible; }
+.ef-gain[data-phase="2"] .ef-gain__ring {
+  top: 52.54%;                       /* 圆心比物品卡的中心低一点（567.4） */
+  width: 542px; height: 542px;
+  margin: -271px 0 0 -271px;
+  border-color: rgb(255 255 255 / .16);
+  animation: ef-gain-ring2 350ms var(--ef-out-expo) -33ms backwards;
+}
+@keyframes ef-gain-ring2 { from { scale: .2; } }
+.ef-gain__ring::before, .ef-gain__ring::after {      /* 穿过圆心的两条斜线，只在第二拍有 */
+  content: none;
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 960px; height: 1px;
+  margin: 8px 0 0 -480px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .13) 14%, rgb(255 255 255 / .13) 86%, transparent);
+  rotate: 40deg;
+}
+.ef-gain__ring::after { rotate: -40deg; }
+.ef-gain[data-phase="2"] .ef-gain__ring::before, .ef-gain[data-phase="2"] .ef-gain__ring::after { content: ""; }
+.ef-gain__guide {        /* 左右两条竖的引导线 */
+  position: absolute;
+  top: 23%; bottom: 23.6%;
+  left: 56px;
+  width: 3px;
+  background: rgb(255 255 255 / .28);
+  pointer-events: none;
+}
+.ef-gain__guide + .ef-gain__guide { left: auto; right: 56px; }
+@keyframes ef-gain-guide { from { scale: 1 0; } }
+.ef-gain__item {
+  position: absolute;
+  left: 50%; top: 42.5%;                 /* 卡的上沿（459） */
+  width: 141px;
+  margin-left: -70.5px;
+}
+.ef-gain__item::before {     /* 光柱：卡上方亮一下，退到只剩一点 */
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 100%;
+  height: 120px;
+  background: linear-gradient(to top, rgb(255 244 190 / .5), rgb(255 244 190 / .32) 55%, transparent);
+  opacity: .22;
+  pointer-events: none;
+}
+@keyframes ef-gain-pillar { 0% { opacity: 1; } 100% { opacity: .22; } }
+.ef-gain__card {
+  position: relative;
+  width: 141px; height: 141px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: linear-gradient(#FFFFFF, #F4F2F0);
+  box-shadow: inset 0 -4.5px 0 var(--ef-gain-accent), 0 4px 12px rgb(0 0 0 / .25);
+  color: #4A4849;
+}
+.ef-gain__card > img, .ef-gain__card > .ef-ico { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ef-gain__card > .ef-ico { inset: 22px; width: auto; height: auto; }
+.ef-gain__card::before {     /* 辉光：卡刚出来时整张偏亮（实测 +10 级），挂 240ms 后 460ms 退掉 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #FFF;
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes ef-gain-glow { 0%, 34% { opacity: .24; } 100% { opacity: 0; } }
+.ef-gain__card::after {      /* 反光：卡出来 200ms 后亮一下（实测卡面 224 → 250 → 234 → 238 → 224） */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(115deg, rgb(255 255 255 / .55) 20%, #FFF 45%, rgb(255 255 255 / .55) 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes ef-gain-sheen { 0% { opacity: .07; } 15% { opacity: .9; } 31% { opacity: .45; } 46% { opacity: .55; } 62% { opacity: .6; } 80% { opacity: .12; } 100% { opacity: 0; } }
+.ef-gain__count {
+  position: absolute;
+  left: 0; right: 0; bottom: 6px;
+  font: 500 21px/1 var(--ef-num);
+  text-align: center;
+}
+.ef-gain__name { display: block; margin: 15px -120px 0; font-size: 20.5px; font-weight: 500; line-height: 1.2; text-align: center; text-shadow: 0 2px 6px rgb(0 0 0 / .35); }
+.ef-gain__ok {           /* 47 的白盘，离边 2.6 处套一圈 2.3 粗的深色环，中间一个粗勾 */
+  position: absolute;
+  left: 50%; top: 87.54%;
+  width: 47px; height: 47px;
+  margin: -23.5px 0 0 -23.5px;
+  border-radius: 50%;
+  --ef-gain-ok: #F4F2F3;
+  background: var(--ef-gain-ok);
+  color: #3A3839;
+  box-shadow: inset 0 0 0 2.6px var(--ef-gain-ok), inset 0 0 0 4.9px #3A3839;      /* 深色环三种状态都不变 */
+  --ef-ico: 33px;
+  transition: background-color 100ms linear, color 100ms linear, box-shadow 100ms linear;
+}
+/* 和白色大按钮同一套：悬停盘压到 152、勾反白；按住 108ms 匀速再压到 121、勾回深色，按多久就停多久；
+   松开那一帧先回到静止的白，再跟着整层 133ms 消散。量自录像 6 的 19.2–21.3（按了 1.4 秒）。 */
+.ef-gain__ok:hover { --ef-gain-ok: #989898; color: #FFFFFF; }
+.ef-gain__ok:active { --ef-gain-ok: #797979; color: #3A3839; transition-duration: 108ms; }
+.ef-gain.is-out .ef-gain__ok { --ef-gain-ok: #F4F2F3; color: #3A3839; transition: none; pointer-events: none; }
+
+.ef-gain[data-phase="2"] .ef-gain__top::after { animation: ef-fade-in 233ms linear backwards; }
+.ef-gain[data-phase="2"] .ef-gain__guide { animation: ef-gain-guide 350ms var(--ef-out-expo) backwards; }
+.ef-gain[data-phase="2"] .ef-gain__item { animation: ef-fade-in 17ms linear 33ms backwards; }
+.ef-gain[data-phase="2"] .ef-gain__card::before { animation: ef-gain-glow 700ms linear backwards; }
+.ef-gain[data-phase="2"] :is(.ef-gain__mark, .ef-gain__note) { animation: ef-fade-in 233ms linear backwards; }
+.ef-gain[data-phase="2"] .ef-gain__item::before { animation: ef-gain-pillar 300ms linear backwards; }
+.ef-gain[data-phase="2"] .ef-gain__card::after { animation: ef-gain-sheen 217ms linear 200ms backwards; }
+.ef-gain[data-phase="2"] .ef-gain__ok { animation: ef-fade-in 133ms linear backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-gain *, .ef-gain *::before, .ef-gain *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+}
+
+/* ================================================================
+   网页档：官网、版本导览页上的动效。数值取自站点样式表和运行时采集，导航滚动量自采集截图。
+   游戏内界面用上面的件；做网站、落地页、长页面时用这一档。
+   用法：给一个区块写 data-ef-in，调一次 EF.reveal()；区块滚进视口时得到 .is-on，里面这些件各播一次。
+   也可以自己给某个件加 .is-on。
+   ================================================================ */
+
+/* 小位移 + 淡入：官网入场的主力。位移只有 12–32px（整块内容 82px），时长 350–620ms；没有弹簧，没有回弹 */
+.ef-rise {
+  opacity: 0;
+  translate: var(--ef-rise-x, 0) var(--ef-rise-y, 24px);
+  transition:
+    opacity var(--ef-rise-dur, 600ms) ease-out var(--ef-rise-delay, 0ms),
+    translate var(--ef-rise-dur, 600ms) var(--ef-rise-ease, ease-out) var(--ef-rise-delay, 0ms);
+}
+.ef-rise--text { --ef-rise-x: -12px; --ef-rise-y: 0; --ef-rise-dur: 520ms; --ef-rise-ease: var(--ef-out-expo); }      /* 文字块：从左 12px 滑到位 */
+.ef-rise--card { --ef-rise-y: 32px; --ef-rise-dur: 400ms; }                                                           /* 卡片：从下 32px 升上来 */
+.ef-rise--block { --ef-rise-y: 82px; }                                                                                /* 整块内容：82px、600ms */
+.is-on .ef-rise, .ef-rise.is-on { opacity: 1; translate: 0 0; }
+/* 同一组里一件件错开：文字块每件晚 80ms，列表项每件晚 30ms；--ef-stagger-base 是整组的起步延迟 */
+.ef-stagger { --ef-stagger: 80ms; }
+.ef-stagger--list { --ef-stagger: 30ms; }
+.ef-stagger > :nth-child(1) { --ef-rise-delay: var(--ef-stagger-base, 0ms); }
+.ef-stagger > :nth-child(2) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger)); }
+.ef-stagger > :nth-child(3) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 2); }
+.ef-stagger > :nth-child(4) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 3); }
+.ef-stagger > :nth-child(5) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 4); }
+.ef-stagger > :nth-child(6) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 5); }
+.ef-stagger > :nth-child(7) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 6); }
+.ef-stagger > :nth-child(8) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 7); }
+.ef-stagger > :nth-child(9) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 8); }
+.ef-stagger > :nth-child(10) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 9); }
+.ef-stagger > :nth-child(11) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 10); }
+.ef-stagger > :nth-child(12) { --ef-rise-delay: calc(var(--ef-stagger-base, 0ms) + var(--ef-stagger) * 11); }
+
+/* 信号闪烁：不是淡入，是像灯管通电那样闪几下才亮稳。只给小装饰、角标、细线用，不给正文。
+   默认款（官网区块装饰）：前 400ms 闪三下、每下半亮，然后 600ms 亮满；--fast 款（版本导览）：420ms 里闪两下大的，最后一段急停 */
+.ef-signal { opacity: 0; }
+.is-on .ef-signal, .ef-signal.is-on { animation: ef-signal 1s ease-out forwards; }
+@keyframes ef-signal {
+  0% { opacity: 0; } 10% { opacity: .5; } 11% { opacity: 0; } 20% { opacity: .5; } 21% { opacity: 0; }
+  40% { opacity: .5; } 41% { opacity: 0; } 100% { opacity: 1; }
+}
+.is-on .ef-signal--fast, .ef-signal--fast.is-on { animation: ef-signal-fast 420ms linear forwards; }
+@keyframes ef-signal-fast {
+  0% { opacity: 0; } 19% { opacity: .9; } 33% { opacity: .1; } 52% { opacity: .85; }
+  71% { opacity: .15; animation-timing-function: cubic-bezier(.22, 1, .36, 1); } 100% { opacity: 1; }
+}
+
+/* 擦出来：图片、主视觉从一侧被擦出来，600ms 先快后慢（75ms 到四成、220ms 到八成）。相邻两张方向相反。
+   --down 是竖着从上往下擦的色条（500ms 两头慢） */
+.ef-reveal { clip-path: inset(0 100% 0 0); transition: clip-path 600ms cubic-bezier(.25, 1, .5, 1) var(--ef-reveal-delay, 0ms); }
+.ef-reveal--rtl { clip-path: inset(0 0 0 100%); }
+.ef-reveal--down { clip-path: inset(0 0 100% 0); transition-duration: 500ms; transition-timing-function: ease-in-out; }
+.is-on .ef-reveal, .ef-reveal.is-on { clip-path: inset(0 0 0 0); }
+
+/* 长尾漂移：大幅的主图先在 280ms 内亮出来，位置却要 7 秒才收完——头 0.9 秒走掉六成，剩下的慢慢挪。
+   画面一直在动，但看不出哪一刻「动画结束」。每屏最多一处，只给立绘、封面、主视觉这种大面积的图；文字、按钮、卡片不用 */
+.ef-drift { opacity: 0; }
+.is-on .ef-drift, .ef-drift.is-on { opacity: 1; animation: ef-drift 7s linear both, ef-fade-in 280ms linear both; }
+@keyframes ef-drift {
+  0% { translate: var(--ef-drift-x, 120px) 0; animation-timing-function: cubic-bezier(.22, .65, .35, .92); }
+  12.9% { translate: calc(var(--ef-drift-x, 120px) * .4) 0; animation-timing-function: linear; }
+  71% { translate: calc(var(--ef-drift-x, 120px) * .078) 0; animation-timing-function: cubic-bezier(.33, 1, .68, 1); }
+  100% { translate: 0 0; }
+}
+
+/* 交接一批内容（网页上的页签切换）：旧内容 200ms 淡掉、不位移；空 250ms；新内容按 .ef-rise 的规矩进来。配 EF.handover()。
+   游戏内界面换内容是另一套（当帧换掉、空几帧、整块渐显），见 .ef-swap-in / EF.swap */
+.ef-handover.is-out > * { opacity: 0 !important; transition: opacity 200ms ease !important; }
+
+/* 保活的小循环：幅度小（3px 级）、周期长（1.5 秒以上）、对比低，让静止的页面不死。同一屏别超过两三种 */
+.ef-float { animation: ef-float 1.5s ease-in-out infinite alternate; }
+@keyframes ef-float { from { translate: 0 -3px; } to { translate: 0 3px; } }
+.ef-nudge { animation: ef-nudge 1.5s ease-in-out infinite alternate paused; }          /* 箭头轻推：平时停着，悬停它的父元素才动 */
+:hover > .ef-nudge, :focus-visible > .ef-nudge { animation-play-state: running; }
+@keyframes ef-nudge { from { translate: -3px 0; } to { translate: 3px 0; } }
+@keyframes ef-glow { from { filter: drop-shadow(0 0 4.5px rgb(255 241 0 / .28)); } to { filter: drop-shadow(0 0 15px rgb(255 241 0 / .78)); } }
+.ef-ripple { position: relative; }
+.ef-ripple::after {      /* 雷达波纹：一圈细环从 .7 放到 1.1，亮一下就散 */
+  content: "";
+  position: absolute;
+  inset: -70%;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  animation: ef-ripple 1s linear infinite;
+  pointer-events: none;
+}
+@keyframes ef-ripple { 0% { scale: .7; opacity: 0; } 50% { opacity: 1; } 100% { scale: 1.1; opacity: 0; } }
+.ef-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 1em; vertical-align: -.12em; }      /* 声波柱：正在播放的记号 */
+.ef-bars > i { width: 3px; height: 100%; background: currentColor; transform-origin: 50% 100%; animation: ef-bars 680ms ease-in-out infinite alternate; }
+.ef-bars > i:nth-child(1) { animation-duration: 540ms; animation-delay: -200ms; }
+.ef-bars > i:nth-child(2) { animation-duration: 720ms; animation-delay: -480ms; }
+.ef-bars > i:nth-child(3) { animation-duration: 620ms; animation-delay: -90ms; }
+.ef-bars > i:nth-child(4) { animation-duration: 820ms; animation-delay: -610ms; }
+.ef-bars > i:nth-child(5) { animation-duration: 580ms; animation-delay: -330ms; }
+.ef-bars.is-paused > i { animation-play-state: paused; }
+@keyframes ef-bars { from { scale: 1 .18; } to { scale: 1 1; } }
+.ef-marquee { overflow: hidden; white-space: nowrap; }      /* 大字跑马：里面放两份同样的内容；走掉一份的宽度后停一拍再循环 */
+.ef-marquee > * { display: inline-block; animation: ef-marquee var(--ef-marquee-dur, 20s) linear infinite; }
+@keyframes ef-marquee { 0% { translate: 0 0; } 80%, 100% { translate: -50% 0; } }
+.ef-scrolltip { animation: ef-scrolltip 1.6s ease infinite; }      /* 「往下滚」的提示：下移 24px 并淡掉 */
+@keyframes ef-scrolltip { from { translate: 0 0; opacity: 1; } to { translate: 0 24px; opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ef-glow { animation: ef-glow 2.8s ease-in-out infinite alternate; }      /* 黄色辉光呼吸：只给一个最要紧的记号 */
+}
+
+/* 开屏：近黑底，左缘一根 15px 的色条跟着进度往下长，大号百分比贴着它的末端走。
+   满格以后先静止约 700ms，色幕 340ms 内从左扫满（曲线前半段几乎不动），全色停约 440ms，再用半秒把页面透出来。配 EF.loader() */
+.ef-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: radial-gradient(closest-corner at 50% 50%, #202020, #151515);
+  color: var(--ef-loader-color, #FFFA00);
+  --ef-loader-p: 0;
+  transition: opacity 1000ms ease 1400ms;
+}
+.ef-loader__bar { position: absolute; left: 0; top: 0; width: 15px; height: calc(var(--ef-loader-p) * 100%); background: currentColor; }
+.ef-loader__pct { position: absolute; left: 34px; top: max(84px, calc(var(--ef-loader-p) * 100%)); translate: 0 -100%; font: 500 70px/1 var(--ef-num); }
+.ef-loader__pct::after { content: "%"; margin-left: 4px; font-size: .4em; }
+.ef-loader::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 600ms cubic-bezier(1, 0, .7, 1) 500ms;
+}
+.ef-loader.is-done { opacity: 0; pointer-events: none; }
+.ef-loader.is-done::after { transform: scaleX(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-rise, .ef-reveal { transition-duration: 1ms; transition-delay: 0ms; }
+  .is-on .ef-signal, .ef-signal.is-on, .is-on .ef-drift, .ef-drift.is-on { animation-duration: 1ms; }
+  .ef-float, .ef-nudge, .ef-ripple::after, .ef-bars > i, .ef-marquee > *, .ef-scrolltip { animation: none; }
+}
+
+/* ==========================================================================
+   录像 5 里长出来的件：唱片机页（竖向轮播、频谱带、黑色小标签）、输入框、带字的页签带、胶囊页签、红色的危险键
+   ========================================================================== */
+
+/* ---------- 竖向轮播：一列封面，正中那张展开成一张带主题色的卡 ----------
+   量自录像 5 的唱片机页（266.3–266.8 换专辑，298.5 静止）。脚本见 EF.reel。
+   静止：正中的封面大（367），上下各露一张小的（239，间隔 15）；大封面垫着一块圆角板（主题色，往右渐隐成点阵），板上是标题、副标题、一排由小到大的空心三角、一条三色小色条。
+   换一张：旧卡的板和字当帧消失；整列 200ms 滚一格（起步两帧慢，之后匀速），新的那张同时由小放大；
+   +83ms 起板和字 217ms 渐显，板同时从封面右沿向右铺开（117ms）。列表跟着换的话，在 +200ms 逐条进场。
+   尺寸整体乘 --ef-reel-k（1 = 原作 1920×1200 下的大小）；主题色 --ef-reel-accent。 */
+.ef-reel {
+  --ef-reel-k: 1;
+  --ef-reel-accent: #B59CFB;
+  --ef-reel-big: calc(367px * var(--ef-reel-k));
+  position: relative;
+  width: var(--ef-reel-big);
+  height: var(--ef-reel-big);       /* 只占正中那张的位置；上下两张和右边的板画在外面，由页面决定裁不裁 */
+  opacity: var(--ef-a, 1);
+}
+.ef-reel__item {
+  position: absolute;
+  inset: 0;
+  display: block;
+  translate: 0 var(--ef-reel-y, 0px);
+  scale: .651;                       /* 239 / 367 */
+  text-align: left;
+  color: #FFFFFF;
+  transition: translate 200ms var(--ef-reel-roll), scale 200ms var(--ef-reel-roll), opacity 200ms linear;
+  --ef-reel-roll: linear(0, .03, .09, .21, .27, .37, .47, .56, .65, .74, .83, .92, 1);
+}
+.ef-reel.is-snap .ef-reel__item { transition: none; }
+.ef-reel__item[data-ef-reel="far"] { opacity: 0; pointer-events: none; }
+.ef-reel__item[aria-current="true"] { scale: 1; z-index: 1; cursor: default; }
+.ef-reel__cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: calc(3px * var(--ef-reel-k)); background: #1B1B1B; }
+.ef-reel__item:not([aria-current="true"]):hover .ef-reel__cover { filter: brightness(1.14); }       /* 推的 */
+.ef-reel__plate {                   /* 圆角板：只有正中那张有 */
+  position: absolute;
+  left: calc(-11px * var(--ef-reel-k));
+  top: calc(-11px * var(--ef-reel-k));
+  width: calc(911px * var(--ef-reel-k));
+  height: calc(389px * var(--ef-reel-k));
+  border-radius: calc(11px * var(--ef-reel-k));
+  visibility: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--ef-reel-accent) 55%, transparent) 1px, transparent 1.4px) 0 0 / 9px 9px,
+    linear-gradient(90deg, var(--ef-reel-accent) 0 47%, color-mix(in srgb, var(--ef-reel-accent) 28%, transparent) 66%, transparent 86%);
+  -webkit-mask: linear-gradient(90deg, #000 60%, transparent 96%);
+  mask: linear-gradient(90deg, #000 60%, transparent 96%);
+}
+.ef-reel__item[aria-current="true"] .ef-reel__plate {
+  visibility: visible;
+  animation:
+    ef-reel-plate 233ms linear(0, .16, .24, .32, .42, .53, .64, .68, .76, .83, .875, .94, .94, .97, 1) 67ms backwards,
+    ef-reel-wipe 117ms linear 100ms backwards;
+}
+@keyframes ef-reel-plate { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ef-reel-wipe { from { clip-path: inset(0 57% 0 0 round 11px); } to { clip-path: inset(0 0 0 0 round 11px); } }
+.ef-reel__info {                    /* 板上的字和装饰：按 367 的大封面排好，再整体缩放 */
+  position: absolute;
+  left: calc(414px * var(--ef-reel-k));
+  top: 0;
+  width: 497px;
+  height: 389px;
+  scale: var(--ef-reel-k);
+  transform-origin: 0 0;
+  display: flex;                    /* 标题、副标题、细线从上往下排：标题折成两行时下面两样跟着让位 */
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 23px;
+}
+.ef-reel__title { order: 1; max-width: 470px; font-size: 33px; line-height: 44px; font-weight: 500; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ef-reel__title--sm { font-size: 24px; line-height: 32px; }       /* 名字长、要折两行的用小一档（原作的名字都短，这一档是推的） */
+.ef-reel__sub { order: 2; margin: 8px 0 0 1px; max-width: 470px; font-size: 22px; line-height: 32px; color: rgb(255 255 255 / .92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ef-reel__info::before {            /* 细线 + 线头的小圆环 */
+  content: "";
+  order: 3;
+  flex: none;
+  margin: 8px 0 0 -2px;
+  width: 156px; height: 20px;
+  background:
+    linear-gradient(rgb(255 255 255 / .42), rgb(255 255 255 / .42)) 0 0 / 100% 1.5px no-repeat,
+    radial-gradient(circle at 5px 13.5px, transparent 2.6px, rgb(255 255 255 / .85) 3px 4.4px, transparent 4.8px);
+}
+.ef-reel__info::after {             /* 一排由小到大的空心三角 */
+  content: "";
+  position: absolute;
+  left: -2px; top: 143px; width: 545px; height: 150px;      /* 最大的那个三角伸到板淡掉之后的地方 */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 470 136' fill='none' stroke='%23fff' stroke-opacity='.3' stroke-width='1.2'%3E%3Cpath d='M1 28 46 68 1 108z M38 20 96 68 38 116z M94 14 160 68 94 122z M158 9 232 68 158 127z M230 5 318 68 230 131z M316 1 468 68 316 135z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+.ef-reel__strip { position: absolute; left: 0; top: 362px; width: 106px; height: 11px; background: linear-gradient(90deg, #FFE600 0 26%, #1EE6DC 26% 50%, #E61EE6 50%); }
+.ef-reel__dots { position: absolute; left: calc(-98px * var(--ef-reel-k)); top: 50%; translate: 0 -50%; display: grid; gap: 12px; pointer-events: none; }
+.ef-reel__dots i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55); }
+.ef-reel__dots i.is-on { background: #FFFFFF; box-shadow: none; scale: 1.25; }
+
+/* ---------- 频谱带：一条贴着亮线的光雾，条从线上长出来 ----------
+   量自录像 5 的 298.5：一条横贯全屏的亮线（近白，略带主题色），线上方约 44px 的光雾往上淡掉，线下面是硬的；
+   条宽 10.5、间隔 3（13.5 一格），从线上往上长，最高四十几像素，半透明的主题色、底部融进光雾；条的高度每帧平滑地跟。
+   容器高 64，亮线在底边。脚本见 EF.wave；不接数据时条都伏在线上。主题色 --ef-wave-accent。 */
+.ef-wave {
+  --ef-wave-accent: #B59CFB;
+  color: var(--ef-wave-accent);       /* 脚本从这里读主题色 */
+  position: relative;
+  height: 64px;
+  opacity: var(--ef-a, 1);
+}
+.ef-wave::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top,
+    rgb(236 238 252 / .96) 0 1.5px,
+    color-mix(in srgb, var(--ef-wave-accent) 30%, rgb(255 255 255 / .86)) 3px,
+    color-mix(in srgb, var(--ef-wave-accent) 62%, rgb(255 255 255 / .5)) 10px,
+    color-mix(in srgb, var(--ef-wave-accent) 46%, transparent) 20px,
+    color-mix(in srgb, var(--ef-wave-accent) 16%, transparent) 36px,
+    transparent 46px);
+}
+.ef-wave canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* ---------- 黑色小标签：压在一条线上的状态 / 时间 ----------
+   黑底白字的小圆角块（高 21），里面一个小图标 + 一行数字。原作用它在频谱带的亮线上标「播放状态 + 时间」。 */
+.ef-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 21px;
+  padding: 0 8px 0 6px;
+  border-radius: 4px;
+  background: #030303;
+  color: #FFFFFF;
+  font-size: 17px;
+  line-height: 21px;
+  white-space: nowrap;
+  opacity: var(--ef-a, 1);
+}
+.ef-stamp .ef-ico { width: 13px; height: 13px; flex: none; }
+button.ef-stamp:hover { background: #2A2A2A; }       /* 推的 */
+
+/* ---------- 输入框 ----------
+   两种底：深色界面上是一颗白胶囊（聊天页底部的「发消息」，录像 5 的 540 秒），右端可以放一个小图标；
+   浅色纸面上是直角的浅灰框、一圈深色细线，左端放大镜（图鉴的搜索框，390 秒）。
+   白胶囊悬停时压暗一档（236 → 193，约 83ms，先慢后快）。原作的「发消息」不能打字：点了是从它上面长出一块短语面板（.ef-pop），
+   面板开着的时候胶囊翻成深色（#3E3E3E，白字，右端图标变黄），这时悬停是提亮到 #7B7B7B——写 aria-expanded="true" 就是这个样子（录像 7 的 198–201）。
+   直角框打字（录像 5 的 403–414，图鉴搜索）：点进去底色变灰（232 → 189），占位字是中灰 #9E9E9E，框里右端有一颗深色的「搜索」小键（.ef-input__go，空着的时候浅一档）；
+   打了字以后「搜索」左边多一颗深色的清除方键（.ef-input__clear）和一道细竖线；离开以后底色回到浅色，字和两颗键留着。
+   原作点进去时框还会往左加宽（255 → 394）、身后的页面整个盖白，这两样和页面排版有关，没放进件里，要的话自己加宽、自己盖一层。
+   白胶囊打字的样子原作里没有：聚焦时底色提亮一档、光标用深色，是推的。 */
+.ef-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px 0 22px;
+  border-radius: 22px;
+  background: #EDEBEC;
+  color: #3A3839;
+  font-size: 20.5px;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .8), 0 3px 4px rgb(0 0 0 / .28);
+  opacity: var(--ef-a, 1);
+  transition: background-color 100ms linear;
+}
+.ef-input input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; caret-color: #3A3839; }
+.ef-input input::placeholder { color: #5E5C5D; opacity: 1; }
+.ef-input input::-webkit-search-cancel-button { display: none; }
+.ef-input .ef-ico { flex: none; width: 22px; height: 22px; color: #4A4849; }
+.ef-input:where(:hover) { background: #C1BFC0; transition: background-color 83ms cubic-bezier(.4, 0, 1, 1); }
+.ef-input:focus-within { background: #FDFBFC; }      /* 原作的白胶囊不能打字；聚焦提亮一档是按常规输入框适配的 */
+.ef-input input::selection { background: #3A3839; color: #FFFFFF; }
+.ef-input[aria-expanded="true"] { background: #3E3E3E; color: #FFFFFF; box-shadow: none; transition: background-color 117ms linear, color 117ms linear; }
+.ef-input[aria-expanded="true"]:hover { background: #7B7B7B; }
+.ef-input[aria-expanded="true"] .ef-ico { color: var(--ef-yellow); }
+.ef-input[aria-expanded="true"] input::placeholder { color: #FFFFFF; }
+.ef-input--box { height: 37px; padding: 0 10px; border-radius: 4px; background: #E6E6E6; font-size: 18px; box-shadow: inset 0 0 0 1.5px #5A5A5A; }
+.ef-input--box:focus-within { background: #BDBDBD; }
+.ef-input--box:focus-within input::placeholder { color: #9E9E9E; }
+.ef-input--box:has(.ef-input__go) { padding-right: 5px; }
+.ef-input__go { flex: none; height: 27px; padding: 0 14px; border-radius: 3px; background: #3A3839; color: #FFFFFF; font-size: 19px; line-height: 27px; white-space: nowrap; }
+.ef-input__clear { flex: none; position: relative; display: grid; place-items: center; width: 27px; height: 27px; margin-right: 19px; border-radius: 3px; background: #3A3839; }
+.ef-input__clear .ef-ico { width: 19px; height: 19px; color: #FFFFFF; }
+.ef-input__clear::after { content: ""; position: absolute; right: -11px; top: 5px; width: 1.5px; height: 17px; background: #9A9A9A; }
+.ef-input:has(input:placeholder-shown) .ef-input__clear { display: none; }
+.ef-input:has(input:placeholder-shown) .ef-input__go { background: #5F5F5F; }
+
+/* ---------- 从触发件长出来的浅色面板（.ef-pop）----------
+   点一下某个件、贴着它弹出来的一块浅色圆角面板，里面是一行行居中的选项，行与行之间一道细线。原作是聊天页点「发消息」弹出的短语面板。
+   适合放快捷回复、表情 / 贴纸、搜索建议、命令面板、「更多操作」——贴着触发它的那个件出现、选完就走的东西。
+   出现（逐帧量自录像 7 的 199.47）：面板从贴着触发件的那一边长出来，约 117ms，先快后慢，这时里面是空的；
+   长满后再过两帧，内容 183ms 匀速淡入。关掉是当帧消失。行悬停压暗 6%，约 67ms。
+   默认贴在触发件上方、从下往上长；加 .ef-pop--down 改成贴在下方、从上往下长。显示 / 隐藏用 hidden 属性，去掉 hidden 就会演一遍。
+   放它的容器要 position: relative。面板底部可以放一条分类条（.ef-pop__tabs，录像 7 的 203s）：
+   深色的条（#3C3C3C，高 42）上一排白字，每格右边一道白色小竖线；选中的那格是一块比条高出一圈的浅色方块（高 52、深色字、顶上一个小尖）。它的悬停没有量，是推的。 */
+.ef-pop {
+  position: absolute;
+  left: 0; right: 0; bottom: calc(100% + 8px);
+  z-index: 5;
+  padding: 10px 0;
+  border-radius: 18px;
+  background: #DBDBDB;
+  color: #2E2C2D;
+  box-shadow: 0 6px 18px rgb(0 0 0 / .35);
+  animation: ef-pop-grow 117ms linear(0, .12, .4, .45, .75, .87, .93, 1) backwards;
+  --ef-pop-from: inset(100% 0 0 0 round 18px);
+}
+.ef-pop--down { top: calc(100% + 8px); bottom: auto; --ef-pop-from: inset(0 0 100% 0 round 18px); }
+.ef-pop[hidden] { display: none; }
+@keyframes ef-pop-grow { from { clip-path: var(--ef-pop-from); } to { clip-path: inset(0 round 18px); } }
+.ef-pop > * { animation: ef-fade-in 183ms linear 150ms backwards; }
+.ef-pop__row {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 64px;
+  padding: 0 52px;
+  font-size: 22px;
+  line-height: 64px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: linear-gradient(rgb(0 0 0 / .05), rgb(0 0 0 / .05)) 50% 100% / calc(100% - 104px) 1.5px no-repeat;      /* 很淡：和面板差不到 14 级 */
+  transition: background-color 67ms linear;
+}
+.ef-pop__row:last-child { background-image: none; }
+.ef-pop__row:hover { background-color: rgb(0 0 0 / .06); }
+.ef-pop__tabs { display: flex; height: 42px; margin: 12px 52px 4px; border-radius: 4px; background: #3C3C3C; }
+.ef-pop__tab { position: relative; flex: none; width: 146px; height: 42px; color: #FFFFFF; font-size: 20px; line-height: 42px; text-align: center; white-space: nowrap; background: linear-gradient(#FFFFFF, #FFFFFF) 100% 50% / 1.5px 15px no-repeat; }
+/* 分类条的格（量自录像 7 的 202–207s，连点了五格）：指针指着没选中的格没有反应；按下那一刻新块就立起来（当帧，238），按住 117ms 压到 174，松开 100ms 回亮；旧块当帧撤掉。 */
+.ef-pop__tab[aria-selected="true"], .ef-pop__tab:where(:active) { z-index: 1; height: 52px; margin: -5px 0; border-radius: 5px; background: #EFEDEE; color: #2E2C2D; line-height: 52px; }
+.ef-pop__tab[aria-selected="true"] { animation: ef-poptab-up 100ms linear backwards; }
+.ef-pop__tab:active { animation: ef-poptab-down 117ms linear forwards; }
+@keyframes ef-poptab-down { to { background-color: #AEAEAE; } }
+@keyframes ef-poptab-up { from { background-color: #AEAEAE; } }
+.ef-pop__tab:has(+ [aria-selected="true"]) { background-image: none; }
+/* 面板里放一格格的东西（表情、贴纸、带名字的图标）：录像 7 的 212s 和 222s。格一个挨一个（134 见方），贴纸约 120；分类条的每格可以放一张小图，新的挂一枚黄色小签（data-new="NEW"）。
+   指针指着的格垫一块更亮的方块（220 → 239，进 67ms，出 33ms）——量自录像 7 的 217–218s。 */
+.ef-pop__grid { display: grid; grid-template-columns: repeat(auto-fill, 134px); justify-content: center; padding: 6px 30px; }
+.ef-pop__cell { display: grid; place-items: center; align-content: center; gap: 6px; width: 134px; min-height: 134px; color: #4A4849; font-size: 16px; line-height: 20px; transition: background-color 33ms linear; }
+.ef-pop__cell img { max-width: 120px; max-height: 120px; }
+.ef-pop__cell:where(:hover) { background-color: #EFEDEE; transition-duration: 67ms; }
+.ef-pop__cell:where(:active) { background-color: #E5E3E4; transition-duration: 133ms; }      /* 按住慢慢暗一点（239 → 229，录像 7 的 218.4s）；松开就发出去、面板收起 */
+/* 带名字的图标格（.ef-pop__cell--icon，量自录像 8 的 2–10s）：格底不动，只有图标蒙一层约 55% 的白（进 83ms、出 100ms，匀速）；按住在这个基础上压暗到 87%，松开回到蒙白。名字不变。
+   用在「一排应用图标」式的入口上：分享到哪里、插入什么、选一种类型。 */
+.ef-pop__cell--icon, .ef-pop__cell--icon:where(:hover), .ef-pop__cell--icon:where(:active) { background-color: transparent; }
+.ef-pop__cell--icon img { filter: invert(1) brightness(1) invert(1) brightness(1); transition: filter 100ms linear; }
+.ef-pop__cell--icon:where(:hover) img { filter: invert(1) brightness(.45) invert(1) brightness(1); transition-duration: 83ms; }
+.ef-pop__cell--icon:where(:active) img { filter: invert(1) brightness(.45) invert(1) brightness(.87); }
+.ef-pop__tab img { height: 36px; vertical-align: middle; }
+.ef-pop__tab[data-new]::after { content: attr(data-new); position: absolute; right: 8px; bottom: 5px; padding: 0 4px; background: var(--ef-yellow); color: #2E2C2D; font: 10px/13px var(--ef-num); }
+.ef-pop__tab[aria-selected="true"]::before, .ef-pop__tab:active::before { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 6px; translate: -50% 0; background-color: inherit; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
+/* ---------- 带字的页签带（.ef-tabs--label）----------
+   和图标页签带同一条斜纹带、同一种短竖线，每格是「图标 + 字」（一格 241 宽）。选中的那格是一块嵌在带里的圆角黄块（高 52），
+   块里靠左右两边各一道深色的小虚线，块的下沿往下泛一点黄光，再往下 2.5px 悬着一条黄色短条（82×5）。
+   悬停没选中的格：整格罩 12% 的白，100ms 匀速，字不动；按住 100ms 落回去。
+   换页签（逐帧量自录像 7 的 6.18–25.13，后三次一致）：松开的那一帧旧黄块消失、两格的图标和字一起消失；
+   旧格正中留一道白色细竖线，底下的短条 83ms 缩没；新格的黄块从正中一道细线往两边长（暗黄，2 → 9 → 19px），第 5 帧一下铺满；
+   两格的图标和字在第 5 帧暗着出来、亮、暗、灭、再亮（闪两下），整个过程 150ms。用 EF.tabs 接上就有这一套。
+   静止量自录像 5 的 695 秒和录像 7 的 8.0 秒。 */
+.ef-tabs--label::before { inset: 0 calc(50% - var(--ef-tabs-half, 620px)); }
+.ef-tabs--label .ef-tabs__tab { width: 241px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 22px; line-height: 1; transition: none; --ef-ico: 30px; }
+.ef-tabs--label .ef-tabs__tab::before { inset: 16px 2px 11px; border-radius: 4px; background: rgb(255 255 255 / .12); }
+.ef-tabs--label .ef-tabs__tab:hover::before { transition-duration: 100ms; }
+.ef-tabs--label .ef-tabs__tab:not([aria-selected="true"]):active::before { opacity: calc(var(--ef-a, 1) * .22); }
+.ef-tabs--label .ef-tabs__tab::after {
+  left: 1.5px; right: 1.5px; top: 16px; height: 52px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(rgb(0 0 0 / .58) 0 1.5px, rgb(0 0 0 / .42) 1.5px 3px) 5.5px 50% / 2.5px 15px no-repeat,
+    repeating-linear-gradient(rgb(0 0 0 / .58) 0 1.5px, rgb(0 0 0 / .42) 1.5px 3px) calc(100% - 5.5px) 50% / 2.5px 15px no-repeat,
+    var(--ef-yellow);
+  box-shadow: 0 5px 6px -3px rgb(254 236 0 / .5);
+}
+.ef-tabs--label .ef-tabs__tab[aria-selected="true"] {       /* 块下面悬着的短条：两头是圆的 */
+  background:
+    radial-gradient(circle at 50% 50%, var(--ef-yellow) 2.2px, transparent 2.7px) calc(50% - 38.5px) 71px / 5px 5px no-repeat,
+    radial-gradient(circle at 50% 50%, var(--ef-yellow) 2.2px, transparent 2.7px) calc(50% + 38.5px) 71px / 5px 5px no-repeat,
+    linear-gradient(var(--ef-yellow), var(--ef-yellow)) 50% 71px / 77px 5px no-repeat;
+}
+.ef-tabs--label .ef-tabs__tab[aria-selected="true"] + .ef-tabs__tab { background-image: none; }
+.ef-tabs--label .ef-tabs__tab.is-in { animation: ef-tablabel-bar 83ms step-end backwards; }
+.ef-tabs--label .ef-tabs__tab.is-in::after { animation: ef-tablabel-grow 83ms step-end backwards; }
+.ef-tabs--label .ef-tabs__tab.is-out { animation: ef-tablabel-out 83ms linear; }
+.ef-tabs--label .ef-tabs__tab:is(.is-in, .is-out) > *, .ef-tabs--label .ef-tabs__tab:is(.is-in, .is-out) > [data-ef-icon] > * { animation: ef-tablabel-ink 150ms step-end backwards; }      /* 图标的外壳是 display: contents，动画要落到里面的 svg 上 */
+@keyframes ef-tablabel-bar { 0% { background-size: 0 0, 0 0, 0 0; } }
+@keyframes ef-tablabel-grow {
+  0% { clip-path: inset(0 calc(50% - 1px)); opacity: .6; }
+  40% { clip-path: inset(0 calc(50% - 4.5px)); opacity: .6; }
+  60% { clip-path: inset(0 calc(50% - 9.5px)); opacity: .6; }
+  80% { clip-path: inset(0 calc(50% - 14px)); opacity: .6; }
+}
+@keyframes ef-tablabel-out {
+  from { background: linear-gradient(var(--ef-yellow), var(--ef-yellow)) 50% 71px / 82px 5px no-repeat, linear-gradient(#FFFFFF, #FFFFFF) 50% 16px / 1.5px 52px no-repeat; }
+  to { background: linear-gradient(var(--ef-yellow), var(--ef-yellow)) 50% 71px / 0px 5px no-repeat, linear-gradient(#FFFFFF, #FFFFFF) 50% 16px / 1.5px 52px no-repeat; }
+}
+@keyframes ef-tablabel-ink { 0% { opacity: 0; } 55.5% { opacity: .45; } 66.6% { opacity: 1; } 77.7% { opacity: .45; } 88.8% { opacity: 0; } }
+
+/* ---------- 胶囊页签 ----------
+   深色条上一排空心胶囊（高 56，一圈 3px 的灰线，间隔 16），图标 + 字；选中的那颗实心发白、字变深。
+   悬停没选中的：填充、线、字一起亮一档（填充 42 → 61），100ms 匀速；按住 100ms 落回静止的样子。
+   换页签（逐帧量自录像 7 的 59.4）：松开的那一帧旧的直接变回空心；新的那颗先空一帧，下一帧整颗铺白（略小，三帧长到原大，这时还没有字），
+   第 6 帧起图标和字 67ms 淡入。用 EF.tabs 接上就有这一套（它给新旧两颗挂 is-in / is-out）。
+   静止量自录像 5 的商店页（225 秒）和录像 7 的 58 秒。用在一页里的二级分类；最上面的大分类用页签带。 */
+.ef-caps { display: flex; gap: 16px; opacity: var(--ef-a, 1); }
+.ef-caps__tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-width: 216px;
+  height: 56px;
+  padding: 0 24px;
+  border-radius: 28px;
+  background: #2A2A2A;
+  box-shadow: inset 0 0 0 3px #5C5C5C;
+  color: #8E8E8E;
+  font-size: 24px;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 100ms linear, box-shadow 100ms linear, color 100ms linear;
+  --ef-ico: 30px;
+}
+.ef-caps__tab:hover { background: #3D3D3D; box-shadow: inset 0 0 0 3px #676767; color: #989898; }
+.ef-caps__tab:active { background: #2E2E2E; box-shadow: inset 0 0 0 3px #5F5F5F; color: #909090; }
+.ef-caps__tab.is-out { transition: none; }
+.ef-caps__tab[aria-selected="true"] { background: #E1DFE0; box-shadow: inset 0 0 0 3px #E1DFE0; color: #4F4D4E; transition: none; }
+.ef-caps__tab[aria-selected="true"] .ef-ico { color: #959495; }
+.ef-caps__tab.is-in { animation: ef-caps-in 167ms linear backwards; }
+.ef-caps__tab.is-in .ef-ico { animation: ef-caps-ink 167ms linear backwards; }
+@keyframes ef-caps-in {
+  0%, 9.9% { scale: .4 .7; background: #202020; box-shadow: inset 0 0 0 3px transparent; color: transparent; }
+  10% { scale: .88 .94; background: #E1DFE0; box-shadow: inset 0 0 0 3px #E1DFE0; }
+  20% { scale: .93 .97; }
+  30% { scale: .97 .99; }
+  40% { scale: 1; }
+  60% { color: transparent; }
+}
+@keyframes ef-caps-ink { 0%, 60% { opacity: 0; } }
+.ef-caps--sm { gap: 10px; }
+.ef-caps--sm .ef-caps__tab { min-width: 0; height: 40px; padding: 0 18px; border-radius: 20px; box-shadow: inset 0 0 0 2px #5C5C5C; font-size: 18.5px; gap: 8px; --ef-ico: 22px; }       /* 小一号，原作没有（推的） */
+.ef-caps--sm .ef-caps__tab:hover { box-shadow: inset 0 0 0 2px #676767; }
+.ef-caps--sm .ef-caps__tab:active { box-shadow: inset 0 0 0 2px #5F5F5F; }
+.ef-caps--sm .ef-caps__tab[aria-selected="true"] { box-shadow: inset 0 0 0 2px #E1DFE0; }
+
+/* ---------- 红色的危险键（.ef-btn--danger）----------
+   和别的按钮同一副骨架，只换颜色：本体红、内圈一道深红细线、字和引导线是白的。原作用在「销毁」上。
+   只给删了就回不来的动作用；一屏最多一颗。悬停本体罩约 36% 的白（发粉），按住压成暗红、一直按着就一直停在暗红，
+   快慢和别的大按钮一样。三态的颜色量自录像 7 的 250–267（按住了四秒多）。 */
+.ef-btn--danger {
+  --ef-btn-bg: #F43C41;
+  --ef-btn-rim: #D24246;
+  --ef-btn-edge: #5A1418;
+  --ef-btn-ring: #8F3033;
+  --ef-btn-ink: #FFFFFF;
+  --ef-btn-lead: #FFE4E5;
+  --ef-btn-dot: #FFFFFF;
+  --ef-btn-disc: #FFFFFF;
+  --ef-btn-disc-ink: #F43C41;
+  --ef-btn-contour: rgb(110 0 0 / .28);
+}
+.ef-btn--danger:where(:hover:not(.is-fired)) { --ef-btn-bg: #F38184; --ef-btn-rim: #E38082; --ef-btn-ring: #8F4B4D; --ef-btn-lead: #FFF0F0; --ef-btn-disc-ink: #F38184; }
+.ef-btn--danger:where(:active:not(.is-fired)) { --ef-btn-bg: #9C3D3F; --ef-btn-rim: #8D3A3E; --ef-btn-ring: #693537; --ef-btn-ink: #F0D9DA; --ef-btn-lead: #D9B4B5; --ef-btn-dot: #E6C8C9; --ef-btn-disc: #D8C4C5; --ef-btn-disc-ink: #9C3D3F; }
+
+/* ---------- 裸图标键 ----------
+   深色条上不带底的图标按钮：仓库底栏的垃圾桶就是这种。静止时图标近白；悬停只有图标压成灰（235 → 152，83ms 慢-快-慢），
+   移开 100ms 匀速回白，底不动、不出圈。放在工具条里做次要的操作（删除、整理、更多、切换显示方式），
+   和带底的圆键、胶囊摆在一起时退后一档；旁边常配一条 .ef-vsep 竖线和主要的件隔开。
+   悬停量自录像 6 的 2.8–7.8。按下没有拍到（原作点下去直接进另一种模式），按白键的规矩再暗一档，是推的。 */
+.ef-bare {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: #EBEBEA;
+  --ef-ico: 34px;
+  opacity: var(--ef-a, 1);
+  transition: color 100ms linear;
+}
+.ef-bare:where(:hover) { color: #989796; transition: color 83ms var(--ef-fade); }
+.ef-bare:where(:active) { color: #797979; }                                                       /* 推的 */
+.ef-bare:where(:disabled, [aria-disabled="true"]) { color: #6A6A6A; pointer-events: none; }       /* 推的 */
+
+/* ---------- 对话气泡 ----------
+   对话页里一条消息：方头像 + 一块浅色圆角气泡，气泡朝头像那一角是小圆角（像被头像牵着）。自己发的靠右、头像在右，别人发的镜像过来。
+   两条消息之间可以插一行居中的小字（时间、系统提示）。适合放聊天、评论、通知流、客服对话、操作记录里「谁说了什么」的地方；
+   底栏配 .ef-input 白胶囊和一两颗 .ef-round。
+   静止量自录像 5 的 540s（自己发的那一侧）：气泡 #EFEDEE、高 51、圆角 16、字 21px 深色，头像 69 见方，气泡比头像低 4。
+   新消息出现（给那条 .ef-msg 加 is-new；量自录像 7 的 209.15）：列表当帧跳到底，头像当帧就在；气泡从贴着头像的那一头长出来，
+   两帧长满、同时由淡变实，字再用 67ms 淡入，前后约 100ms。
+   别人发的那一侧照原作 NPC 对话页的文字气泡（录像 7 的 150s）：深灰 #434343、白字 20px、行高 30、单行高 50，离头像 20，和头像顶对齐；
+   同一个人连着说几句时只在第一句旁边放头像，几块气泡竖着排、间隔 12（包一层 .ef-msg__body）。头像可以是圆的（.ef-msg__avatar--round，一圈浅灰线）。
+   给人选的几句回话是一摞白色的胶囊（.ef-choice，高 45、间隔 22），.is-dim 是项目自己加的灰款，给「已经问过 / 现在不能选」用——原作的选项选完整组就撤掉，没有这一态（录像 8 的 58–93s）。
+   整组出现是约 250ms 淡入，选完约 133ms 淡出。
+   指针指着的那颗变成中灰、白字（254 → 154，进 83ms、出 117ms，匀速），按住再深一档、字变深（121，117ms）——量自录像 7 的 159–162s。原作刚出现时第一颗就是这副「被指着」的样子。 */
+.ef-msgs { display: flex; flex-direction: column; gap: 22px; opacity: var(--ef-a, 1); }
+.ef-msg { display: flex; align-items: flex-start; gap: 16px; }
+.ef-msg--me { flex-direction: row-reverse; }
+.ef-msg__avatar { flex: none; width: 69px; height: 69px; object-fit: cover; background: #2A2A2A; box-shadow: 0 0 0 1.5px #CCCCCC; }
+.ef-bubble {
+  max-width: 520px;
+  min-height: 51px;
+  margin-top: 4px;
+  padding: 11px 20px;
+  border-radius: 4px 16px 16px 16px;
+  background: #EFEDEE;
+  color: #2E2C2D;
+  font-size: 21px;
+  line-height: 29px;
+  overflow-wrap: anywhere;
+}
+.ef-msg--me .ef-bubble { border-radius: 16px 4px 16px 16px; }
+.ef-bubble--media { padding: 8px; }                              /* 只装一张图、一个表情 */
+.ef-bubble--media img { display: block; max-width: 180px; border-radius: 10px; }
+.ef-msg:not(.ef-msg--me) { gap: 20px; }
+.ef-msg:not(.ef-msg--me) .ef-bubble:not(.ef-bubble--media) { min-height: 50px; margin-top: 0; padding: 10px 20px; border-radius: 4px 15px 15px 15px; background: #434343; color: #FFFFFF; font-size: 20px; line-height: 30px; }
+.ef-msg__body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.ef-msg--me .ef-msg__body { align-items: flex-end; }
+.ef-msg__avatar--round { border-radius: 50%; box-shadow: 0 0 0 2px #BFC0C3; }
+.ef-choice { display: block; box-sizing: border-box; width: 100%; height: 45px; padding: 0 24px; border-radius: 23px; background: #FEFCFD; color: #2E2C2D; font-size: 22px; line-height: 45px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: var(--ef-a, 1); transition: background-color 117ms linear, color 117ms linear; }
+.ef-choice + .ef-choice { margin-top: 22px; }
+.ef-choice:where(:hover) { background: #9A9A9A; color: #FFFFFF; transition-duration: 83ms; }
+.ef-choice:where(:active) { background: #797979; color: #414141; transition-duration: 117ms; }
+.ef-choice.is-dim { background: #6E6E6E; color: #A9A9A9; }
+/* 对话对象卡：左栏里一摞「谁、最后说了什么」。深灰的卡（448×94，间隔 9），一圈很淡的线、底边一道亮线；左边一块更深的方座放头像（74），
+   一根颜色竖条（5×43，--ef-contact-tone，原作有绿、黄、蓝），两行预览（22px）；右边一个很淡的倒三角。有新消息时右上角挂 .ef-badge。
+   选中的那张（aria-current="true"）整张翻成黄、字变深、竖条不画。量自录像 7 的 150s（静止）和 132–140s（悬停、按下、选中）。
+   悬停是整张罩一层约 30% 的白（卡身 54 → 114），进出各 100ms 匀速；按住时这层白往回退；选中是硬切成黄，罩着的那层白随后 117ms 淡掉，字色 133ms 换深；
+   取消选中没有过渡。卡的底色自己不做过渡——过渡都在那层白上。
+   一行高的款（.ef-contact--line，高 70，底更深 #252525，左边一枚图标，缩进 23）是展开在一张对象卡底下的条目：原作点开一个人，底下列出和他的几段对话。
+   适合放会话列表、联系人、频道、工单、通知的分组——左栏里「选一个对象，右边看内容」的地方。 */
+.ef-contact { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; max-width: 448px; height: 94px; padding: 0 60px 0 11px; background: #363536; color: #FFFFFF; text-align: left; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .16), inset 0 -1.5px 0 rgb(255 255 255 / .55); opacity: var(--ef-a, 1); --ef-contact-tone: #A8E61D; }
+.ef-contact::before { content: ""; position: absolute; inset: 0; background: #FFFFFF; opacity: 0; pointer-events: none; transition: opacity 100ms linear; }
+.ef-contact + .ef-contact { margin-top: 9px; }
+.ef-contact::after { content: ""; position: absolute; right: 14px; top: 18px; width: 50px; height: 44px; background: rgb(255 255 255 / .07); clip-path: polygon(0 0, 100% 0, 50% 100%); pointer-events: none; }
+.ef-contact__avatar { position: relative; flex: none; width: 74px; height: 74px; object-fit: cover; background: #202020; }
+.ef-contact__text { position: relative; flex: 1; min-width: 0; max-height: 52px; margin-left: 21px; padding-left: 22px; overflow: hidden; font-size: 22px; line-height: 26px; }
+.ef-contact__text::before { content: ""; position: absolute; left: 0; top: 4.5px; width: 5px; height: 43px; background: var(--ef-contact-tone); }
+.ef-contact:where(:hover)::before { opacity: .3; }
+.ef-contact:where(:active)::before { opacity: 0; }
+.ef-contact[aria-current="true"]::before { opacity: 0; transition: opacity 117ms linear 33ms; }
+.ef-contact[aria-current="true"] { background: var(--ef-yellow); color: #2E2C2D; box-shadow: none; transition: color 133ms linear; }
+.ef-contact--line { width: calc(100% - 23px); max-width: 425px; height: 70px; margin-left: 23px; padding: 0 20px 0 22px; gap: 28px; background: #252525; font-size: 20px; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .1), inset 0 -1.5px 0 rgb(255 255 255 / .22); }
+.ef-contact + .ef-contact--line { margin-top: 3px; }
+.ef-contact--line::after { content: none; }
+.ef-contact--line .ef-ico { position: relative; flex: none; width: 32px; height: 32px; }
+.ef-contact--line .ef-contact__text { max-height: 26px; margin-left: 0; padding-left: 0; white-space: nowrap; text-overflow: ellipsis; }
+.ef-contact--line .ef-contact__text::before { content: none; }
+.ef-contact[aria-current="true"]::after { background: rgb(0 0 0 / .06); }
+.ef-contact[aria-current="true"] .ef-contact__text::before { background: none; }
+
+/* 名字条：一栏内容顶上写「现在看的是谁 / 哪一个」的条。量自录像 7 的 150s（黄）和录像 8 的 62s（青）。
+   层次：一圈 2px 的灰线（上边两角是圆的）→ 深灰条身（高 58）→ 底下一道 5px 的暗条。左端贴边两枚斜切的色块记号，名字 24px 白字；
+   右端由左到右：一片小三角（色块往深灰里碎掉的过渡，69 宽）→ 色块（280 宽，里面一片 4×3 的点阵，靠右可以放一枚深色图标，是这一类内容的记号）
+   → 几道细线 → 浅色端帽（103 宽，上面两枚小十字和一摞条码线）。
+   色调用 --ef-namebar-tone 换（原作有黄 #FEEC00、青 #17CDFB，一类对话一个颜色），端帽用 --ef-namebar-cap（黄配 #DFDBD1，青配 #C4C9C8）；
+   --plain 是不带色块的素款（原作好友对话页那样）。图标直接写在里面：<div class="ef-namebar">罗杰<i data-ef-icon="chat"></i></div>。
+   适合放一栏内容的标题：对话对象、当前频道、当前文档、当前歌单——比页签带轻，比纯文字的小标题重。原作色块里的图形是每类对话专门画的，这里用图标库里的图标代。 */
+.ef-namebar { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 67px; padding: 0 470px 5px 49px; border-radius: 14px 14px 0 0; background: linear-gradient(#323232, #323232) 0 calc(100% - 2px) / 100% 5px no-repeat #3A3A3A; color: #FFFFFF; font-size: 24px; font-weight: 400; line-height: 1; white-space: nowrap; overflow: hidden; box-shadow: inset 0 0 0 2px #767676; opacity: var(--ef-a, 1); --ef-namebar-tone: var(--ef-yellow); --ef-namebar-cap: #DFDBD1; }
+.ef-namebar::before { content: ""; position: absolute; left: 2px; top: 2px; width: 17px; height: 58px; background: var(--ef-namebar-tone); clip-path: polygon(0 28%, 100% 2%, 100% 45%, 0 45%, 0 81%, 100% 55%, 100% 99%, 0 99%); }
+.ef-namebar::after {
+  content: "";
+  position: absolute;
+  right: 2px; top: 2px;
+  width: 452px; height: 58px;
+  border-radius: 0 12px 0 0;
+  --t: linear-gradient(to top left, var(--ef-namebar-tone) 50%, transparent 0);
+  --c: color-mix(in srgb, var(--ef-namebar-cap) 75%, transparent);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='452' height='58' fill='%233A3A3A'%3E%3Cg opacity='.6'%3E%3Ccircle cx='198.0' cy='17.6' r='1.2'/%3E%3Ccircle cx='215.6' cy='17.6' r='1.2'/%3E%3Ccircle cx='233.2' cy='17.6' r='1.2'/%3E%3Ccircle cx='250.8' cy='17.6' r='1.2'/%3E%3Ccircle cx='198.0' cy='34.7' r='1.2'/%3E%3Ccircle cx='215.6' cy='34.7' r='1.2'/%3E%3Ccircle cx='233.2' cy='34.7' r='1.2'/%3E%3Ccircle cx='250.8' cy='34.7' r='1.2'/%3E%3Ccircle cx='198.0' cy='51.4' r='1.2'/%3E%3Ccircle cx='215.6' cy='51.4' r='1.2'/%3E%3Ccircle cx='233.2' cy='51.4' r='1.2'/%3E%3Ccircle cx='250.8' cy='51.4' r='1.2'/%3E%3C/g%3E%3Cpath d='M382 4h10M387 -1v10M382 55h10M387 50v10' stroke='%233A3A3A' stroke-width='1.5' fill='none'/%3E%3Crect x='404' y='16.5' width='20' height='2.6'/%3E%3Crect x='404' y='22.0' width='20' height='1' opacity='0.85'/%3E%3Crect x='404' y='24.6' width='20' height='1' opacity='0.78'/%3E%3Crect x='404' y='27.2' width='20' height='1' opacity='0.72'/%3E%3Crect x='404' y='29.8' width='20' height='1' opacity='0.66'/%3E%3Crect x='404' y='32.4' width='20' height='1' opacity='0.59'/%3E%3Crect x='404' y='35.0' width='20' height='1' opacity='0.52'/%3E%3Crect x='404' y='37.6' width='20' height='1' opacity='0.46'/%3E%3Crect x='404' y='40.2' width='20' height='1' opacity='0.39'/%3E%3Crect x='404' y='42.8' width='20' height='1' opacity='0.33'/%3E%3Crect x='404' y='45.4' width='20' height='1' opacity='0.27'/%3E%3Crect x='404' y='48.0' width='20' height='1' opacity='0.20'/%3E%3Crect x='404' y='50.8' width='20' height='1.6'/%3E%3C/svg%3E") 0 0 / 452px 58px no-repeat,
+    linear-gradient(var(--ef-namebar-cap), var(--ef-namebar-cap)) 100% 0 / 103px 100% no-repeat,
+    linear-gradient(90deg, transparent 2px, var(--c) 2px 3.5px, transparent 3.5px 7px, var(--c) 7px 9px, transparent 9px 11px, var(--c) 11px) 335px 0 / 14px 100% no-repeat,
+    linear-gradient(var(--ef-namebar-tone), var(--ef-namebar-tone)) 69px 0 / 280px 100% no-repeat,
+    var(--t) 51px 0 / 18px 14.5px repeat-y,
+    var(--t) 33px 0 / 18px 14.5px repeat-y,
+    var(--t) 15px 14.5px / 18px 14.5px no-repeat, var(--t) 15px 29px / 18px 14.5px no-repeat, var(--t) 15px 43.5px / 18px 14.5px no-repeat,
+    var(--t) -3px 0 / 18px 14.5px no-repeat, var(--t) -3px 43.5px / 18px 14.5px no-repeat;
+}
+.ef-namebar .ef-ico { position: absolute; z-index: 1; right: 116px; top: 3px; width: 60px; height: 60px; color: #3A3A3A; }
+.ef-namebar--plain { --ef-namebar-tone: transparent; padding-right: 120px; }
+.ef-namebar--plain::before { background: #8A8A8A; }
+
+/* 线框板：名字条底下盛内容的那块板（量自录像 7 的 150s）。一圈 2px 的浅灰线、圆角 12，里面只比外面亮一点（约 8% 的白），不模糊；
+   板的上沿外面靠右悬着三段彩色短线（品红、黄、青，各 67×3）。和名字条配着用时板顶离名字条底 12。
+   适合盛一栏主要内容：对话、正文、预览、编辑区——要一个「画框」把内容和场景底分开，又不想压一块实心板的时候。板自己不带渐显，里面的东西各自渐显。 */
+.ef-frame { position: relative; box-sizing: border-box; border-radius: 12px; background: rgb(255 255 255 / .085); box-shadow: inset 0 0 0 2px #B9B9B9; }
+.ef-frame::before { content: ""; position: absolute; right: 48px; top: -7px; width: 217px; height: 3px; background: linear-gradient(90deg, #AB16AA 67px, transparent 67px 75px, var(--ef-yellow) 75px 142px, transparent 142px 150px, #17CDFB 150px); opacity: var(--ef-a, 1); }
+
+/* 分享卡：对话里发出去的「一件东西」（蓝图、链接、文件、歌）。半透明的深色圆角卡（512×120，间隔 12），一圈淡线，
+   左边一张图（约 100），右边先一枚小短条再是名字（24px），再往右一片很淡的点阵。悬停整张罩约 18% 的白（29 → 71，量自录像 7 的 196s；进出各约 100ms 匀速；按住时提亮退回大半（录像 8 的 30.4s，只有这一次画面））。 */
+.ef-share { position: relative; display: flex; align-items: center; gap: 18px; box-sizing: border-box; width: 512px; max-width: 100%; height: 120px; padding: 0 24px 0 16px; border-radius: 8px; background: rgb(36 36 36 / .75); color: #FFFFFF; font-size: 24px; text-align: left; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .18); isolation: isolate; opacity: var(--ef-a, 1); transition: background-color 100ms linear; }
+.ef-share + .ef-share { margin-top: 12px; }
+.ef-share::before { content: ""; position: absolute; inset: 10px 10px 10px 55%; z-index: -1; background: radial-gradient(circle, rgb(255 255 255 / .09) 1px, transparent 1.4px) 0 0 / 12px 12px; -webkit-mask: linear-gradient(90deg, transparent, #000); mask: linear-gradient(90deg, transparent, #000); }
+.ef-share__img { flex: none; width: 100px; height: 100px; object-fit: contain; }
+.ef-share__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ef-share__name::before { content: ""; display: block; width: 26px; height: 6px; margin-bottom: 10px; border-radius: 3px; background: rgb(255 255 255 / .7); }
+.ef-share:where(:hover) { background: rgb(86 86 86 / .8); }
+.ef-share:where(:active) { background: rgb(50 50 50 / .77); }
+
+.ef-msg.is-new .ef-bubble { transform-origin: 0 50%; animation: ef-bubble-in 100ms linear backwards; }
+.ef-msg--me.is-new .ef-bubble { transform-origin: 100% 50%; }
+@keyframes ef-bubble-in {
+  0% { opacity: .3; scale: .5 1; color: transparent; }
+  16.7% { opacity: .9; scale: .96 1; }
+  33.3% { opacity: 1; scale: 1; color: transparent; }
+}
+.ef-msgs__note { align-self: center; font-size: 15px; line-height: 20px; color: #7C7C7C; }
+
+/* ---------- 任务行 ----------
+   一条「做到哪了、做完给什么」：左边六成是标题和进度条，右边四成是奖励和动作。两种样子：
+   进行中是浅灰的纸面，右边一颗浅色的「进行中」胶囊；做完可领时整条翻成深灰 + 黄，标题变白、进度条满成黄色，
+   深灰那一半压着一个大圆勾，黄的那一半底下露出半截巨大的 COMPLETED 字样，右上角挂一个橙色菱形角标（.ef-badge）。
+   适合放任务、成就、每日清单、下载 / 上传 / 安装进度、待办、订单状态——任何「一条事 + 进度 + 完成后的动作」。
+   进度写在 --ef-p（0–1）上；状态写 data-state="done"。
+   静止量自录像 5 的 695s：行高 132、行距 146，右半占 40.2%，进度条 173×4。
+   做完的那一行整行可以点（量自录像 7 的 30–39）：悬停整行罩 20% 的白，100ms 匀速；按住 100ms 落回去；
+   松开后这一行当帧从列表里拿掉、后面的顶上来，整个列表从空白重新显出来（283ms）——写 EF.swap(列表, () => 行.remove(), 0, 283)。
+   进行中的行原作没录到悬停，这里不给反馈；从进行中翻成完成的过程没有录像。 */
+.ef-task {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 40.2%;
+  height: 132px;
+  background: #D8D8D5;
+  color: #2E2C2D;
+  box-shadow: 0 6px 12px rgb(0 0 0 / .16);
+  isolation: isolate;
+  opacity: var(--ef-a, 1);
+  --ef-task-accent: #FAEA08;
+}
+.ef-task + .ef-task { margin-top: 14px; }
+.ef-task::before {                  /* 左上角一小块黄标签，后面拖一段灰条；左下角一个小黄点 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ef-task-accent), var(--ef-task-accent)) 18px 0 / 43px 9px no-repeat,
+    linear-gradient(rgb(128 128 128 / .55), rgb(128 128 128 / .55)) 61px 0 / 84px 6px no-repeat,
+    linear-gradient(var(--ef-task-accent), var(--ef-task-accent)) 20px calc(100% - 9px) / 3px 3px no-repeat,
+    linear-gradient(rgb(128 128 128 / .35), rgb(128 128 128 / .35)) 10px 0 / 1.5px 100% no-repeat;
+}
+.ef-task__main { position: relative; min-width: 0; padding: 46px 20px 0 55px; overflow: hidden; }
+.ef-task__title { font-size: 21px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ef-task__bar { display: flex; align-items: center; gap: 14px; margin-top: 12px; font-size: 16px; line-height: 20px; }
+.ef-task__bar::before {
+  content: "";
+  flex: none;
+  width: 173px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #6F6F6C calc(var(--ef-p, 0) * 100%), #A9A9A6 0);
+}
+.ef-task__side {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 44px;
+  overflow: hidden;
+  background: #B4B4B4;
+  font-size: 19px;
+  line-height: 1;
+}
+.ef-task__side::before {            /* 两排小点 */
+  content: "";
+  position: absolute;
+  left: 34px; top: 56px; width: 182px; height: 46px;
+  background: radial-gradient(circle at 2px 2px, rgb(0 0 0 / .32) 1.2px, transparent 1.7px) 0 0 / 26px 39px;
+}
+.ef-task__reward { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 25px; --ef-ico: 38px; }
+.ef-task__act {                     /* 右边的动作：进行中是一颗不能点的浅色胶囊；做完是「勾 + 领取」 */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 41px;
+  padding: 0 34px;
+  border-radius: 21px;
+  background: #D4D3D3;
+  color: #3A3839;
+  --ef-ico: 24px;
+}
+.ef-task[data-state="done"] { background: #333333; color: #FFFFFF; }
+.ef-task[data-state="done"] .ef-task__bar::before { background: var(--ef-task-accent); }
+.ef-task[data-state="done"] .ef-task__main::after {      /* 压在深灰那一半上的大圆勾，上下都冒出行外被裁掉 */
+  content: "";
+  position: absolute;
+  right: 26px; top: 50%;
+  width: 154px; height: 154px;
+  margin-top: -77px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 154 154' fill='none' stroke='%23635E28' stroke-width='11'%3E%3Ccircle cx='77' cy='77' r='70'/%3E%3Cpath d='M40 78 68 106 122 46' stroke-width='16'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.ef-task[data-state="done"] .ef-task__side { background: var(--ef-task-accent); color: #2A2600; }
+.ef-task[data-state="done"] .ef-task__side::after {     /* 底下露出半截的大字 */
+  content: "COMPLETED COMPLETED";
+  position: absolute;
+  left: -34px; bottom: -22px;
+  font-family: var(--ef-num);
+  font-size: 76px;
+  line-height: 1;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  color: #FCF79A;
+  pointer-events: none;
+}
+.ef-task[data-state="done"] .ef-task__act { height: auto; padding: 0; border-radius: 0; background: none; color: #2A2600; z-index: 1; }
+.ef-task[data-state="done"] .ef-task__act .ef-ico { padding: 4px; border-radius: 50%; background: #2A2600; color: var(--ef-task-accent); }      /* 深色圆盘里一个勾 */
+.ef-task[data-state="done"] .ef-task__reward { z-index: 1; }
+.ef-task::after { content: ""; position: absolute; inset: 0; z-index: 2; background: #FFFFFF; opacity: 0; pointer-events: none; transition: opacity 100ms linear; }
+.ef-task[data-state="done"] { cursor: pointer; }
+.ef-task[data-state="done"]:where(:hover)::after { opacity: calc(var(--ef-a, 1) * .2); }
+.ef-task[data-state="done"]:where(:active)::after { opacity: 0; }
+
+/* ---------- 商品卡 ----------
+   一件东西 + 价钱：白底的图面（往下渐渐染上档次色，带一片细点），底边一条档次色的粗线，下面单独一条深色的名字栏。
+   图面右上角可以挂黄色的折扣签，图下面一颗数量胶囊，右下是币种图标 + 价钱，原价小一号划线写在价钱底下。
+   卖完了整张图面压暗，中间写「售罄」。适合放商店、兑换、专辑 / 应用 / 模板的货架、套餐选择——东西多、要一眼比价的地方。
+   档次色写在 --ef-goods-tone 上。
+   静止量自录像 5 的 225s：卡宽 223、图面高 254（含底边 8 的色条）、名字栏高 24、卡间距 19。
+   悬停没有任何变化（录像 7 的 88–103，指针在卡上停了十几秒）；按下去图面压暗到 89%，约 117ms 匀速，松开就开弹窗。 */
+.ef-goods {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 223px;
+  color: #2E2C2D;
+  text-align: left;
+  opacity: var(--ef-a, 1);
+  --ef-goods-tone: #B58CFF;
+}
+.ef-goods__face {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 254px;
+  overflow: hidden;
+  border-bottom: 8px solid var(--ef-goods-tone);
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--ef-goods-tone) 34%, transparent) .9px, transparent 1.3px) 0 100% / 5px 5px,
+    linear-gradient(#F8F6F7 52%, color-mix(in srgb, var(--ef-goods-tone) 24%, #F8F6F7));
+}
+.ef-goods__face::before {           /* 细点只留在下面三成，往上淡掉 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#F8F6F7 60%, transparent 96%);
+}
+.ef-goods__img { position: absolute; left: 50%; top: 40%; max-width: 80%; max-height: 62%; translate: -50% -50%; }
+.ef-goods__off {                    /* 折扣签：贴着右上角，左边削成尖 */
+  position: absolute;
+  right: 0; top: 3px;
+  height: 35px;
+  padding: 0 11px 0 22px;
+  display: inline-flex;
+  align-items: center;
+  background: #FDDA01;
+  color: #4A4200;
+  font-size: 21px;
+  clip-path: polygon(15px 0, 100% 0, 100% 100%, 9px 100%, 0 58%);
+}
+.ef-goods__count { position: absolute; left: 50%; top: 163px; height: 25px; padding: 0 13px; translate: -50% 0; border-radius: 13px; background: #E6E6E7; color: #656364; font-size: 17px; line-height: 25px; white-space: nowrap; }
+.ef-goods__price { position: absolute; right: 10px; top: 199px; display: inline-flex; align-items: center; gap: 6px; font-size: 27px; line-height: 30px; --ef-ico: 27px; --ef-surface: #F1ECF6; }
+.ef-goods__was { position: absolute; right: 10px; top: 227px; font-size: 14px; line-height: 16px; color: #8E8C8D; text-decoration: line-through; }
+.ef-goods__name { flex: none; width: 100%; margin-top: 6px; height: 24px; padding: 0 8px; background: #3F3F3F; color: #FFFFFF; font-size: 17px; line-height: 24px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ef-goods.is-sold .ef-goods__face::after {
+  content: attr(data-sold);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(22 22 24 / .64);
+  color: #FFFFFF;
+  font-size: 28px;
+  letter-spacing: .08em;
+}
+.ef-goods.is-sold { pointer-events: none; }
+.ef-goods__face { transition: filter 117ms linear; }
+button.ef-goods:where(:active) .ef-goods__face { filter: brightness(.89); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-tabs--label .ef-tabs__tab.is-in, .ef-tabs--label .ef-tabs__tab.is-in::after, .ef-tabs--label .ef-tabs__tab.is-out,
+  .ef-tabs--label .ef-tabs__tab:is(.is-in, .is-out) > *, .ef-tabs--label .ef-tabs__tab:is(.is-in, .is-out) > [data-ef-icon] > *, .ef-caps__tab.is-in, .ef-caps__tab.is-in .ef-ico,
+  .ef-strip[aria-current="true"], .ef-strip[aria-current="true"]::before, .ef-strip[aria-current="true"]::after,
+  .ef-strip[aria-current="true"] :is(.ef-strip__title, .ef-strip__meta, .ef-strip__tag),
+  .ef-msg.is-new .ef-bubble, .ef-pop, .ef-pop > * { animation-duration: 1ms; animation-delay: 0ms; }
+}

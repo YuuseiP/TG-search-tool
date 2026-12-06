@@ -8,8 +8,6 @@
   const SEARCH_TIMEOUT = 30000;
   const READ_RETRIES = 2;
   const STORAGE_KEY = 'telescope.ui-state';
-  const RAIL_STORAGE_KEY = 'telescope.rail-collapsed';
-  const THEME_STORAGE_KEY = 'telescope.theme';
   const STORAGE_VERSION = 2;
   // Keep one append small enough that parsing rich text and inserting cards never monopolizes a frame.
   const PAGE_SIZE = 30;
@@ -17,13 +15,16 @@
   const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
   const MEDIA_LABELS = { text: '文本', image: '图片', video: '视频', document: '文件', audio: '音频', link: '链接' };
   const VIEW_META = {
-    search: { label: 'ARCHIVE', title: 'Search', subtitle: '从完整本地档案中检索、筛选并回到原消息。' },
-    saved: { label: 'SAVED', title: 'Saved', subtitle: '收藏的消息与原消息链接。' },
-    groups: { label: 'SEARCH GROUPS', title: 'Search Groups', subtitle: '维护固定频道范围，并将它们直接用于搜索。' },
-    sources: { label: 'SOURCES / SYNC', title: 'Sources / Sync', subtitle: '扫描来源，选择同步，观察本地进度。' },
-    settings: { label: 'SETTINGS', title: 'Settings', subtitle: 'Telegram、Clash 与自然语言连接。' },
+    search: { title: '搜索' },
+    saved: { title: '收藏' },
+    groups: { title: '搜索分组' },
+    sources: { title: '来源与同步' },
+    settings: { title: '连接设置' },
   };
+  const VIEW_ORDER = Object.keys(VIEW_META);
   const SOURCE_LABELS = { all: '全部', channel: '频道', group: '群组', synced: '已同步', unsynced: '未同步' };
+  // Channel avatars get a stable accent bar; yellow is reserved for selection and primary actions.
+  const CHANNEL_TONES = ['#17CDFB', '#9E88FB', '#BEDC32', '#FD7D7D', '#FF9F43', '#4FD1C5', '#E58CEB'];
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -37,6 +38,19 @@
     models: { local: { controller: null, sequence: 0 }, cloud: { controller: null, sequence: 0 } },
     auth: { codeSent: false }, testController: null, toastTimer: null, lastFocused: null,
   };
+  // Live handles of the Endfield widgets (tabs, segmented switches, selects) and the pending confirmation.
+  const ui = { tabs: null, segs: new Map(), selects: new Map(), viewShown: false, confirm: null };
+
+  /* ---------- Endfield bridge: every call is optional so the page still works without endfield.js ---------- */
+  const hasEF = () => typeof window !== 'undefined' && Boolean(window.EF) && typeof window.EF.open === 'function';
+  function ef(name, ...args) {
+    const fn = hasEF() ? window.EF[name] : null;
+    return typeof fn === 'function' ? fn.apply(window.EF, args) : undefined;
+  }
+  function setVar(element, name, value) {
+    if (element && element.style && typeof element.style.setProperty === 'function') element.style.setProperty(name, String(value));
+  }
+  const iconMarkup = (name, extra = '') => '<i' + (extra ? ' class="' + extra + '"' : '') + ' data-ef-icon="' + name + '"></i>';
 
   class RequestError extends Error {
     constructor(message, kind = 'unknown', status = 0, cause = null) {
@@ -160,11 +174,11 @@
   }
   function normalizeMessageMarkdown(value = '') {
     return String(value)
-      .replace(/\u00a0/g, ' ')
+      .replace(/ /g, ' ')
       .replace(/\*{4,}/g, '**')
       .replace(/_{4,}/g, '__')
       .replace(/~{4,}/g, '~~')
-      .replace(/(\*\*|__)\s+\1(?=\s*[#\w\u4e00-\u9fff])/g, '$1')
+      .replace(/(\*\*|__)\s+\1(?=\s*[#\w一-鿿])/g, '$1')
       .replace(/[ \t]+\n/g, '\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
@@ -208,10 +222,13 @@
     const number = numberOrNull(value);
     return number === null ? fallback : number.toLocaleString('zh-CN');
   }
-  function formatDate(value) {
+  // Message time as the game writes it: 2026/08/01 08:00 in the geometric numeral face.
+  function formatStamp(value) {
     if (!value) return '时间未知';
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? escapeHtml(value) : escapeHtml(date.toLocaleString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+    if (Number.isNaN(date.getTime())) return escapeHtml(value);
+    const pad = (number) => String(number).padStart(2, '0');
+    return date.getFullYear() + '/' + pad(date.getMonth() + 1) + '/' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
   function tagName(value) {
     let tag = String(value ?? '').trim();
@@ -244,6 +261,67 @@
   }
   const firstDefined = (...values) => values.find((value) => value !== undefined && value !== null);
 
+  /* ---------- Widget helpers (segmented switches, selects, chips) ---------- */
+  function segOptions(element) { return element ? $$('.ef-seg__opt', element) : []; }
+  function setSegIndex(element, index) {
+    if (!element || index < 0) return;
+    const control = ui.segs.get(element);
+    if (control) { control.set(index, true); return; }
+    segOptions(element).forEach((option, k) => option.setAttribute('aria-pressed', String(k === index)));
+    setVar(element, '--ef-seg-i', index);
+  }
+  function setSegValue(element, value, key = 'value') {
+    const index = segOptions(element).findIndex((option) => option.dataset[key] === String(value));
+    if (index >= 0) setSegIndex(element, index);
+  }
+  function bindSeg(element, onChange) {
+    if (!element) return;
+    const control = ef('seg', element, onChange);
+    if (control) { ui.segs.set(element, control); return; }
+    segOptions(element).forEach((option, k) => option.addEventListener('click', () => { setSegIndex(element, k); onChange(k, option); }));
+  }
+  function selectOption(value, label, selected, extra = '') {
+    return '<button class="ef-select__opt" type="button" role="option" data-value="' + escapeAttr(value) + '" aria-selected="' + Boolean(selected) + '"><span>' + escapeHtml(label) + '</span>' + extra + '</button>';
+  }
+  function setSelectValue(element, value, fallbackLabel) {
+    if (!element || typeof element.querySelector !== 'function') return;
+    let label = fallbackLabel;
+    $$('.ef-select__opt', element).forEach((option) => {
+      const selected = (option.dataset.value ?? '') === String(value ?? '');
+      option.setAttribute('aria-selected', String(selected));
+      if (selected) label = option.textContent.trim();
+    });
+    const target = element.querySelector('.ef-select__btn > span');
+    if (target && label !== undefined) target.textContent = label;
+  }
+  function bindSelect(element, onChange) {
+    if (!element) return;
+    const control = ef('select', element, onChange);
+    if (control) { ui.selects.set(element, control); return; }
+    // Fallback without endfield.js: open/close by attribute, pick by click.
+    const button = $('.ef-select__btn', element); const menu = $('.ef-select__menu', element);
+    if (!button || !menu) return;
+    button.addEventListener('click', () => { if (element.dataset.open === '') delete element.dataset.open; else element.dataset.open = ''; });
+    menu.addEventListener('click', (event) => {
+      const option = event.target.closest('.ef-select__opt');
+      if (!option) return;
+      setSelectValue(element, option.dataset.value || '');
+      delete element.dataset.open;
+      onChange(option.dataset.value || '', option);
+    });
+  }
+  // Multi-select capsules (media types): each chip lights on its own; the lit one replays the capsule's entry.
+  function setCapsSelected(tab, selected) {
+    if (!tab) return;
+    const was = tab.getAttribute('aria-selected') === 'true';
+    tab.setAttribute('aria-selected', String(selected));
+    if (was === selected || typeof tab.classList?.remove !== 'function' || !hasEF()) return;
+    tab.classList.remove('is-in', 'is-out');
+    void tab.offsetWidth;
+    tab.classList.add(selected ? 'is-in' : 'is-out');
+    if (!selected) setTimeout(() => tab.classList.remove('is-out'), 200);
+  }
+
   function readStoredState() {
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -259,6 +337,7 @@
         activeSearchGroupId: typeof parsed.activeSearchGroupId === 'string' ? parsed.activeSearchGroupId.slice(0, 64) : '',
         fromDate: typeof parsed.fromDate === 'string' ? parsed.fromDate.slice(0, 10) : '',
         untilDate: typeof parsed.untilDate === 'string' ? parsed.untilDate.slice(0, 10) : '',
+        sortOrder: parsed.sortOrder === 'asc' ? 'asc' : 'desc',
         threshold: Math.min(200, Math.max(1, Number(parsed.threshold) || 12)),
         syncJobId: typeof parsed.syncJobId === 'string' ? parsed.syncJobId.slice(0, 120) : null,
       };
@@ -277,35 +356,45 @@
       }));
     } catch (_) { /* storage is optional */ }
   }
+  function syncMediaChips() {
+    $$('#media-types .ef-caps__tab').forEach((chip) => setCapsSelected(chip, state.mediaTypes.has(chip.dataset.type)));
+  }
   function restoreUi() {
     const stored = readStoredState();
     state.activeView = stored.activeView || 'search'; state.searchMode = stored.searchMode || 'full';
     state.selectedChannels = new Set(stored.channelIds || []); state.activeSearchGroupId = stored.activeSearchGroupId || ''; state.mediaTypes = new Set(stored.mediaTypes || Object.keys(MEDIA_LABELS));
     state.tags.threshold = stored.threshold || 12; state.sync.jobId = stored.syncJobId || null;
-    $('#query').value = stored.query || ''; $('#from-date').value = stored.fromDate || ''; $('#until-date').value = stored.untilDate || ''; $('#sort-order').value = stored.sortOrder === 'asc' ? 'asc' : 'desc';
+    $('#query').value = stored.query || ''; $('#from-date').value = stored.fromDate || ''; $('#until-date').value = stored.untilDate || '';
+    $('#sort-order').value = stored.sortOrder === 'asc' ? 'asc' : 'desc';
     $('#minimum-results').value = String(state.tags.threshold);
-    $$('input[name="search-mode"]').forEach((input) => { input.checked = input.value === state.searchMode; });
-    $$('#media-types .filter-chip').forEach((chip) => { const selected = state.mediaTypes.has(chip.dataset.type); chip.classList.toggle('selected', selected); chip.setAttribute('aria-pressed', String(selected)); });
+    setSegValue($('#search-mode'), state.searchMode, 'mode');
+    setSelectValue($('#sort-select'), $('#sort-order').value);
+    syncMediaChips();
   }
   function loadingMarkup(label) {
-    const card = '<div class="skeleton-card" aria-hidden="true"><span class="skeleton-line w-40"></span><span class="skeleton-line w-90"></span><span class="skeleton-line w-70"></span></div>';
-    return '<div class="loading-state" role="status"><span class="loading-label"><span class="spinner" aria-hidden="true"></span>' + escapeHtml(label) + '</span>' + card + card + card + '</div>';
+    return '<div class="loading-state" role="status"><span class="ef-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>' + escapeHtml(label) + '</span></div>';
   }
   function setGlobalStatus(message, tone = 'neutral') {
     $('#global-status-text').textContent = message; $('#global-status').dataset.tone = tone;
   }
   function showToast(message, tone = 'neutral') {
+    if (hasEF() && typeof window.EF.toast === 'function') { window.EF.toast(message, { host: $('#stage') || undefined }); return; }
     const node = $('#toast'); node.textContent = message; node.dataset.tone = tone; node.classList.remove('hidden');
     clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => node.classList.add('hidden'), 3600);
   }
+  function setSearchState(message, tone = '') {
+    const node = $('#search-state');
+    node.textContent = message;
+    if (tone) node.dataset.tone = tone; else delete node.dataset.tone;
+  }
   function markSearchDirty(message = '筛选已变更 · 提交搜索') {
-    $('#search-state').textContent = message; $('#search-state').dataset.tone = 'attention'; persistState();
+    setSearchState(message, 'attention'); persistState();
   }
   function setSearchBusy(busy, mode = state.searchMode) {
     state.searchBusy = busy; $('#results').setAttribute('aria-busy', String(busy)); $('#search-button').disabled = busy;
     $('#cancel-search').classList.toggle('hidden', !busy);
-    $('#search-button span').textContent = busy ? (mode === 'natural' ? '理解并搜索…' : '搜索中…') : '提交搜索';
-    if (busy) $('#search-state').textContent = mode === 'natural' ? '自然语言请求进行中' : '全文请求进行中';
+    $('#search-button .ef-btn__label').textContent = busy ? (mode === 'natural' ? '理解并搜索…' : '搜索中…') : '提交搜索';
+    if (busy) setSearchState(mode === 'natural' ? '自然语言请求进行中' : '全文请求进行中', 'loading');
   }
 
   function searchPayload(offset = 0, natural = false) {
@@ -334,23 +423,6 @@
     delete image.dataset.mediaSrc;
     image.src = src;
   }
-  function currentTheme() {
-    return document.documentElement?.dataset?.theme === 'dark' ? 'dark' : 'light';
-  }
-  function applyTheme(theme, persist = true) {
-    const next = theme === 'dark' ? 'dark' : 'light';
-    if (document.documentElement?.dataset) document.documentElement.dataset.theme = next;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#000000' : '#f5f5f7');
-    const button = $('#theme-toggle');
-    const dark = next === 'dark';
-    button.setAttribute('aria-pressed', String(dark));
-    button.setAttribute('aria-label', dark ? '切换亮色主题' : '切换暗色主题');
-    button.title = dark ? '切换亮色主题' : '切换暗色主题';
-    $('#theme-toggle-icon').setAttribute('href', dark ? '#icon-sun' : '#icon-moon');
-    if (persist) {
-      try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (_) { /* storage is optional */ }
-    }
-  }
   function getMediaObserver() {
     if (mediaObserver || !('IntersectionObserver' in window)) return mediaObserver;
     mediaObserver = new IntersectionObserver((entries) => {
@@ -374,19 +446,73 @@
       else loadDeferredMedia(image);
     });
   }
-  function messageCard(item, variant = 'result') {
-    const id = String(item.id ?? '');
-    const tags = normalizeTagList(item.tags).map((tag) => '<span class="tag-chip readonly">' + escapeHtml(tag) + '</span>').join('');
-    const reasons = Array.isArray(item.search_reasons) ? item.search_reasons.filter(Boolean).map((reason) => '<span class="match-note">' + escapeHtml(reason) + '</span>').join('') : '';
-    const link = safeUrl(item.permalink);
-    const text = renderMessageText(item.text || item.album_text || '无文字说明');
+
+  /* ---------- Messages: avatar + dark bubble (.ef-msg), detail in the light dialog ---------- */
+  function channelTone(name) {
+    let hash = 0;
+    for (const char of String(name)) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+    return CHANNEL_TONES[hash % CHANNEL_TONES.length];
+  }
+  function channelInitial(name) {
+    const trimmed = String(name || '').replace(/^[\s@#·•|【\[(（]+/, '');
+    return [...trimmed][0] || '·';
+  }
+  function bookmarkMarkup(bookmarked, round = false) {
+    const label = bookmarked ? '取消收藏' : '收藏消息';
+    if (round) return '<button class="ef-round bookmark-button ef-in" type="button" data-action="bookmark" aria-label="' + label + '" title="' + label + '" aria-pressed="' + bookmarked + '">' + iconMarkup('star') + '</button>';
+    return '<button class="ef-bare bookmark-button" type="button" data-action="bookmark" aria-label="' + label + '" title="' + label + '" aria-pressed="' + bookmarked + '">' + iconMarkup('star-outline', 'off') + iconMarkup('star', 'on') + '</button>';
+  }
+  function messageMeta(item) {
     const channel = item.channel_title || item.channel_name || '未命名来源';
     const media = MEDIA_LABELS[item.media_type] || item.media_type || '消息';
+    return { channel, media };
+  }
+  function messageTags(item) {
+    const tags = normalizeTagList(item.tags).map((tag) => '<span class="ef-tag">' + escapeHtml(tag) + '</span>').join('');
+    const reasons = Array.isArray(item.search_reasons) ? item.search_reasons.filter(Boolean).map((reason) => '<span class="match-note">' + escapeHtml(reason) + '</span>').join('') : '';
+    return { tags, reasons };
+  }
+  function messageCard(item) {
+    const id = String(item.id ?? '');
+    const { channel, media } = messageMeta(item);
+    const { tags, reasons } = messageTags(item);
+    const link = safeUrl(item.permalink);
+    const text = renderMessageText(item.text || item.album_text || '无文字说明');
     const bookmark = Boolean(item.bookmarked);
-    const detailAction = variant === 'detail' ? '' : '<button class="text-button" type="button" data-action="detail">查看详情</button>';
-    const preview = item.media_type === 'image' && id ? '<div class="message-preview"><img loading="lazy" decoding="async" fetchpriority="low" data-media-src="/api/messages/' + encodeURIComponent(id) + '/preview" alt="Telegram 图片预览"></div>' : '';
-    const videoPreview = item.media_type === 'video' && id && link ? '<a class="message-preview video-preview" href="' + escapeAttr(link) + '" target="_blank" rel="noopener noreferrer" title="在 Telegram 中播放视频"><img loading="lazy" decoding="async" fetchpriority="low" data-media-src="/api/messages/' + encodeURIComponent(id) + '/thumbnail" alt="Telegram 视频缩略图"><span class="video-play">播放视频</span></a>' : '';
-    return '<article class="message-card" data-message-id="' + escapeAttr(id) + '"><div class="message-card-top"><div class="message-source"><strong>' + escapeHtml(channel) + '</strong><span class="media-label">' + escapeHtml(media) + '</span></div><time>' + formatDate(item.sent_at) + '</time></div>' + preview + videoPreview + '<p class="message-body">' + text + '</p><div class="message-card-bottom"><div class="tag-row">' + (tags || '<span class="muted-text">无本地标签</span>') + reasons + '</div><div class="message-actions">' + (link ? '<a class="action-link" href="' + escapeAttr(link) + '" target="_blank" rel="noopener noreferrer" title="在 Telegram 中打开"><svg class="icon" aria-hidden="true"><use href="#icon-external"></use></svg><span>原消息</span></a>' : '') + '<button class="icon-button bookmark-button ' + (bookmark ? 'is-saved' : '') + '" type="button" data-action="bookmark" aria-label="' + (bookmark ? '取消收藏' : '收藏消息') + '" title="' + (bookmark ? '取消收藏' : '收藏消息') + '" aria-pressed="' + bookmark + '"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"></use></svg></button>' + detailAction + '</div></div></article>';
+    const preview = item.media_type === 'image' && id ? '<div class="ef-bubble ef-bubble--media message-preview"><img loading="lazy" decoding="async" fetchpriority="low" data-media-src="/api/messages/' + encodeURIComponent(id) + '/preview" alt="Telegram 图片预览"></div>' : '';
+    const videoPreview = item.media_type === 'video' && id && link ? '<a class="ef-bubble ef-bubble--media message-preview video-preview" href="' + escapeAttr(link) + '" target="_blank" rel="noopener noreferrer" title="在 Telegram 中播放视频"><img loading="lazy" decoding="async" fetchpriority="low" data-media-src="/api/messages/' + encodeURIComponent(id) + '/thumbnail" alt="Telegram 视频缩略图"><span class="ef-stamp">播放视频</span></a>' : '';
+    return '<article class="ef-msg result" data-message-id="' + escapeAttr(id) + '">'
+      + '<span class="ef-msg__avatar ch-avatar" style="--ch-tone:' + channelTone(channel) + '" aria-hidden="true">' + escapeHtml(channelInitial(channel)) + '</span>'
+      + '<div class="ef-msg__body">'
+      + '<header class="result-meta"><b>' + escapeHtml(channel) + '</b><span class="ef-tag">' + escapeHtml(media) + '</span><time class="ef-num">' + formatStamp(item.sent_at) + '</time></header>'
+      + preview + videoPreview
+      + '<p class="ef-bubble result-text">' + text + '</p>'
+      + '<footer class="result-foot"><div class="result-tags">' + (tags || '<span class="muted-text">无本地标签</span>') + reasons + '</div>'
+      + '<div class="result-actions">'
+      + (link ? '<a class="ef-bare" href="' + escapeAttr(link) + '" target="_blank" rel="noopener noreferrer" title="在 Telegram 中打开" aria-label="在 Telegram 中打开">' + iconMarkup('external') + '</a>' : '')
+      + bookmarkMarkup(bookmark)
+      + '<button class="ef-bare" type="button" data-action="detail" title="查看详情" aria-label="查看详情">' + iconMarkup('more') + '</button>'
+      + '</div></footer></div></article>';
+  }
+  function detailMarkup(item) {
+    const id = String(item.id ?? '');
+    const { channel, media } = messageMeta(item);
+    const { tags, reasons } = messageTags(item);
+    const link = safeUrl(item.permalink);
+    const image = item.media_type === 'image' && id ? '<img class="detail-media message-preview" loading="lazy" decoding="async" data-media-src="/api/messages/' + encodeURIComponent(id) + '/preview" alt="Telegram 图片预览">' : '';
+    const video = item.media_type === 'video' && id ? '<img class="detail-media message-preview" loading="lazy" decoding="async" data-media-src="/api/messages/' + encodeURIComponent(id) + '/thumbnail" alt="Telegram 视频缩略图">' : '';
+    return '<div class="detail-meta"><b>' + escapeHtml(channel) + '</b><span class="ef-tag">' + escapeHtml(media) + '</span><time>' + formatStamp(item.sent_at) + '</time></div>'
+      + image + video
+      + '<div class="detail-text">' + renderMessageText(item.text || item.album_text || '无文字说明') + '</div>'
+      + '<div class="detail-tags">' + (tags || '<span class="muted-text">无本地标签</span>') + reasons + '</div>'
+      + '<p class="detail-note">' + (link ? '原消息链接保持可用。' : '这条消息没有可用的 Telegram 跳转链接。') + '</p>';
+  }
+  function detailFootMarkup(item) {
+    const link = safeUrl(item.permalink);
+    return bookmarkMarkup(Boolean(item.bookmarked), true)
+      + '<span class="foot-hint ef-in">Esc 关闭</span>'
+      + '<button class="ef-btn ef-in" type="button" data-action="open-link"' + (link ? ' data-href="' + escapeAttr(link) + '"' : ' disabled') + '><i class="ef-btn__lead"></i><span class="ef-btn__label">打开原消息</span>'
+      + '<span class="ef-btn__disc">' + iconMarkup('external') + '</span></button>';
   }
   function renderMessages(target, items, append = false) {
     const list = Array.isArray(items) ? items : [];
@@ -401,17 +527,18 @@
       marker.insertAdjacentHTML('beforebegin', content);
       const inserted = [...target.children].slice(firstNewIndex, -1);
       marker.remove();
-      inserted.forEach((element) => prepareDeferredMedia(element));
+      inserted.forEach((element) => { ef('icons', element); prepareDeferredMedia(element); });
     } else {
       releaseDeferredMedia(target);
       target.innerHTML = content;
+      ef('icons', target);
       prepareDeferredMedia(target);
+      ef('cascade', target);
     }
   }
   function updateBookmarkButtons(id, bookmarked) {
     $$('.bookmark-button').forEach((button) => {
       if (button.closest('[data-message-id]')?.dataset.messageId !== String(id)) return;
-      button.classList.toggle('is-saved', bookmarked);
       button.setAttribute('aria-pressed', String(bookmarked));
       button.setAttribute('aria-label', bookmarked ? '取消收藏' : '收藏消息');
       button.title = bookmarked ? '取消收藏' : '收藏消息';
@@ -427,6 +554,7 @@
       const result = await request('/api/messages/' + encodeURIComponent(id) + '/bookmark', { method: 'POST', body: JSON.stringify({ bookmarked: item.bookmarked }) });
       item.bookmarked = Boolean(result?.bookmarked ?? item.bookmarked);
       updateBookmarkButtons(id, item.bookmarked);
+      showToast(item.bookmarked ? '已加入收藏' : '已取消收藏', 'ok');
       if (state.activeView === 'saved' && !item.bookmarked) await loadSaved();
     } catch (error) {
       item.bookmarked = previous; updateBookmarkButtons(id, previous);
@@ -442,21 +570,55 @@
       if (action.dataset.action === 'detail') openDetail(card.dataset.messageId);
     });
   }
+  const detailIsOpen = () => $('#message-dialog')?.dataset.state === 'open';
   function openDetail(id) {
     const item = state.itemsById.get(String(id));
     if (!item) { showToast('详情暂未载入，请先重新提交搜索。', 'error'); return; }
     state.lastFocused = document.activeElement;
-    const link = safeUrl(item.permalink);
-    $('#message-detail').innerHTML = messageCard(item, 'detail') + '<div class="detail-note">' + (link ? '原消息链接保持可用。' : '这条消息没有可用的 Telegram 跳转链接。') + '</div>';
-    prepareDeferredMedia($('#message-detail'));
-    const dialog = $('#message-dialog');
-    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    const dialog = $('#message-dialog'); const scrim = $('#message-scrim'); const body = $('#message-detail');
+    dialog.dataset.messageId = String(id);
+    body.innerHTML = detailMarkup(item); body.scrollTop = 0;
+    $('#message-dialog-foot').innerHTML = detailFootMarkup(item);
+    ef('icons', dialog);
+    prepareDeferredMedia(body);
+    if (hasEF()) ef('open', dialog, scrim);
+    else { dialog.dataset.state = 'open'; scrim.dataset.state = 'open'; }
     $('#close-dialog').focus();
   }
   function closeDetail() {
-    const dialog = $('#message-dialog');
-    if (dialog.open && typeof dialog.close === 'function') dialog.close(); else dialog.removeAttribute('open');
+    const dialog = $('#message-dialog'); const scrim = $('#message-scrim');
+    if (dialog.dataset.state !== 'open') return;
+    if (hasEF()) ef('close', dialog, scrim);
+    else { dialog.dataset.state = 'closed'; scrim.dataset.state = 'closed'; }
     state.lastFocused?.focus?.();
+  }
+
+  /* ---------- One-line confirmation (.ef-confirm); falls back to window.confirm ---------- */
+  const confirmIsOpen = () => $('#confirm')?.dataset.state === 'open';
+  function settleConfirm(answer) {
+    const pending = ui.confirm;
+    if (!pending) return;
+    ui.confirm = null;
+    ef('close', $('#confirm'), $('#confirm-scrim'));
+    pending.lastFocused?.focus?.();
+    pending.resolve(answer);
+  }
+  function confirmAction(message, { warn = '', yes = '确认' } = {}) {
+    const box = $('#confirm');
+    if (!hasEF() || !box || typeof box.querySelector !== 'function' || !$('#confirm-yes')) {
+      return Promise.resolve(Boolean(window.confirm(warn ? message + '\n' + warn : message)));
+    }
+    if (ui.confirm) settleConfirm(false);
+    ef('text', $('#confirm-msg'), message);
+    const warning = $('#confirm-warn');
+    warning.textContent = warn; warning.hidden = !warn;
+    setVar(box, '--ef-confirm-h', warn ? '351px' : '329px');
+    $('#confirm-yes .ef-btn__label').textContent = yes;
+    return new Promise((resolve) => {
+      ui.confirm = { resolve, lastFocused: document.activeElement };
+      ef('open', box, $('#confirm-scrim'));
+      $('#confirm-no').focus();
+    });
   }
 
   function normalizeTrace(raw, ranked, effective, initial, final) {
@@ -479,19 +641,19 @@
   function renderTagChips(target, tags, editable = false, counts = new Map()) {
     if (!tags.length) { target.innerHTML = '<span class="muted-text">尚未产生标签</span>'; return; }
     target.innerHTML = tags.map((tag) => editable
-      ? '<button class="tag-chip editable-chip" type="button" data-tag-action="remove" data-tag="' + escapeAttr(tag) + '" aria-label="移除 ' + escapeAttr(tag) + '" title="移除 ' + escapeAttr(tag) + '"><span>' + escapeHtml(tag) + '</span><b aria-hidden="true">×</b></button>'
-      : '<button class="tag-chip" type="button" data-tag-action="add" data-tag="' + escapeAttr(tag) + '" title="加入有效标签"><span>' + escapeHtml(tag) + '</span>' + (counts.has(tag) ? '<small>' + numberText(counts.get(tag), '0') + '</small>' : '') + '</button>').join('');
+      ? '<button class="ef-tag tag-btn" type="button" data-tag-action="remove" data-tag="' + escapeAttr(tag) + '" aria-label="移除 ' + escapeAttr(tag) + '" title="移除 ' + escapeAttr(tag) + '"><span>' + escapeHtml(tag) + '</span><b aria-hidden="true">×</b></button>'
+      : '<button class="ef-tag tag-btn" type="button" data-tag-action="add" data-tag="' + escapeAttr(tag) + '" title="加入有效标签"><span>' + escapeHtml(tag) + '</span>' + (counts.has(tag) ? '<i class="ef-tag__sep"></i><small>' + numberText(counts.get(tag), '0') + '</small>' : '') + '</button>').join('');
   }
   function renderTagDictionary() {
     const target = $('#tag-dictionary');
     const needle = state.tags.filter.toLowerCase();
     const dictionary = state.tags.dictionary.filter((entry) => !needle || entry.tag.includes(needle));
     const visible = dictionary.slice(0, state.tags.dictionaryLimit);
-    $('#tag-dictionary-count').textContent = String(state.tags.dictionary.length);
+    $('#tag-dictionary-count').textContent = numberText(state.tags.dictionary.length, '0');
     if (!dictionary.length) { target.innerHTML = '<div class="empty-mini">没有匹配的本地标签。</div>'; return; }
     const active = new Set(state.tags.effective);
-    target.innerHTML = visible.map((entry) => '<button class="dictionary-row ' + (active.has(entry.tag) ? 'is-active' : '') + '" type="button" data-tag-action="add" data-tag="' + escapeAttr(entry.tag) + '" aria-pressed="' + active.has(entry.tag) + '"><span>' + escapeHtml(entry.tag) + '</span><small>' + numberText(entry.count, '0') + '</small></button>').join('')
-      + (visible.length < dictionary.length ? '<button class="dictionary-more" type="button" data-tag-dictionary-more="true">显示更多标签（' + numberText(dictionary.length - visible.length, '0') + '）</button>' : '');
+    target.innerHTML = visible.map((entry) => '<button class="ef-tag tag-btn' + (active.has(entry.tag) ? ' is-active' : '') + '" type="button" data-tag-action="add" data-tag="' + escapeAttr(entry.tag) + '" aria-pressed="' + active.has(entry.tag) + '"><span>' + escapeHtml(entry.tag) + '</span><i class="ef-tag__sep"></i><small>' + numberText(entry.count, '0') + '</small></button>').join('')
+      + (visible.length < dictionary.length ? '<button class="ef-chip dictionary-more" type="button" data-tag-dictionary-more="true">显示更多（' + numberText(dictionary.length - visible.length, '0') + '）</button>' : '');
   }
   function renderTagAnalysis() {
     $('#ranked-count').textContent = String(state.tags.ranked.length);
@@ -549,39 +711,48 @@
     try {
       const data = await request('/api/tags', { validate: (body) => Array.isArray(body) || isRecord(body) });
       state.tags.dictionary = normalizeDictionary(data);
-      $('#tag-dictionary-status').textContent = state.tags.dictionary.length ? '完整字典已载入。' : '当前档案尚无 #tag。';
+      $('#tag-dictionary-status').textContent = state.tags.dictionary.length ? '完整字典已载入，点一个标签加入有效标签。' : '当前档案尚无 #tag。';
       renderTagAnalysis();
     } catch (error) {
       $('#tag-dictionary-status').textContent = error.status === 404 ? '标签字典将在首次同步后出现。' : error.message;
     }
   }
 
+  /* ---------- Channel scope: capsule + pop-out checklist ---------- */
   function renderChannelMenu() {
     const menu = $('#channel-menu');
     const allSelected = state.selectedChannels.size === 0;
-    $('#channel-count').textContent = allSelected ? String(state.channels.length) : String(state.selectedChannels.size);
+    $('#channel-count').textContent = allSelected ? '全部' : String(state.selectedChannels.size);
     if (!state.channels.length) { menu.innerHTML = '<div class="empty-mini">尚无已索引来源。</div>'; return; }
-    const reset = '<button class="popover-reset" type="button" data-clear-channels="true">全部已索引频道 <span>' + state.channels.length + '</span></button>';
+    const reset = '<button class="pick-row pick-row--all" type="button" data-clear-channels="true"><span>全部已索引频道</span><small>' + state.channels.length + '</small></button>';
     const rows = state.channels.map((channel) => {
       const id = String(channel.id);
       const checked = allSelected || state.selectedChannels.has(id);
-      return '<label class="popover-row"><input type="checkbox" value="' + escapeAttr(id) + '" ' + (checked ? 'checked' : '') + '><span>' + escapeHtml(channel.title || channel.name || id) + '</span><small>' + numberText(channel.message_count, '0') + '</small></label>';
+      return '<label class="pick-row"><input class="sr-only" type="checkbox" value="' + escapeAttr(id) + '" ' + (checked ? 'checked' : '') + '><i class="check" data-ef-icon="check"></i><span>' + escapeHtml(channel.title || channel.name || id) + '</span><small>' + numberText(channel.message_count, '0') + '</small></label>';
     }).join('');
     menu.innerHTML = reset + rows;
+    ef('icons', menu);
   }
-  function setRailCollapsed(collapsed) {
-    document.body.classList.toggle('rail-collapsed', collapsed);
-    const button = $('#rail-collapse');
-    button.setAttribute('aria-expanded', String(!collapsed));
-    button.setAttribute('aria-label', collapsed ? '展开导航' : '收起导航');
-    button.title = collapsed ? '展开导航' : '收起导航';
-    try { localStorage.setItem(RAIL_STORAGE_KEY, collapsed ? '1' : '0'); } catch (_) { /* storage is optional */ }
+  // Ticking a row must not rebuild the open panel (that would replay its fade-in); only refresh the marks.
+  function syncChannelMenuChecks() {
+    const allSelected = state.selectedChannels.size === 0;
+    $('#channel-count').textContent = allSelected ? '全部' : String(state.selectedChannels.size);
+    $$('#channel-menu input[type="checkbox"]').forEach((input) => { input.checked = allSelected || state.selectedChannels.has(String(input.value)); });
   }
+  function closeChannelMenu() {
+    const menu = $('#channel-menu');
+    if (!menu || menu.classList.contains('hidden')) return false;
+    menu.classList.add('hidden'); $('#channel-picker').setAttribute('aria-expanded', 'false');
+    return true;
+  }
+
+  /* ---------- Search groups ---------- */
   function renderSearchGroups() {
     const picker = $('#search-group-picker');
     const active = state.searchGroups.find((group) => group.id === state.activeSearchGroupId);
-    picker.innerHTML = '<option value="">全部已索引频道</option>' + state.searchGroups.map((group) => '<option value="' + escapeAttr(group.id) + '">' + escapeHtml(group.name) + ' · ' + numberText(group.channel_ids.length, '0') + ' 个频道</option>').join('');
-    picker.value = active ? active.id : '';
+    const menu = $('#search-group-picker .ef-select__menu');
+    if (menu) menu.innerHTML = selectOption('', '全部已索引频道', !active) + state.searchGroups.map((group) => selectOption(group.id, group.name + '（' + numberText(group.channel_ids.length, '0') + '）', active?.id === group.id)).join('');
+    setSelectValue(picker, active ? active.id : '', '全部已索引频道');
     renderSearchGroupWorkspace();
   }
   function renderSearchGroupWorkspace() {
@@ -589,28 +760,42 @@
     if (!list || !editorChannels) return;
     const active = state.searchGroups.find((group) => group.id === state.groupEditorId);
     $('#search-group-count').textContent = numberText(state.searchGroups.length, '0');
-    list.innerHTML = state.searchGroups.length ? state.searchGroups.map((group) => '<div class="group-list-item ' + (group.id === state.groupEditorId ? 'active' : '') + '"><button class="text-button" type="button" data-edit-search-group="' + escapeAttr(group.id) + '"><strong>' + escapeHtml(group.name) + '</strong><small>' + numberText(group.channel_ids.length, '0') + ' 个频道</small></button><button class="icon-button" type="button" data-use-search-group="' + escapeAttr(group.id) + '" aria-label="使用 ' + escapeAttr(group.name) + ' 搜索" title="用于搜索"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg></button></div>').join('') : '<div class="empty-mini">尚无搜索分组。</div>';
+    list.innerHTML = state.searchGroups.length ? state.searchGroups.map((group) => {
+      const current = group.id === state.groupEditorId;
+      return '<div class="ef-strip group-strip" role="button" tabindex="0" data-edit-search-group="' + escapeAttr(group.id) + '" aria-current="' + current + '">'
+        + '<span class="ef-strip__seat">' + iconMarkup('layers') + '</span><span class="ef-strip__title">' + escapeHtml(group.name) + '</span>'
+        + '<span class="ef-strip__meta ef-num">' + numberText(group.channel_ids.length, '0') + ' CH</span>'
+        + '<span class="ef-strip__tag">编辑中</span>'
+        + '<button class="ef-bare" type="button" data-use-search-group="' + escapeAttr(group.id) + '" aria-label="用 ' + escapeAttr(group.name) + ' 搜索" title="用于搜索">' + iconMarkup('search') + '</button></div>';
+    }).join('') : '<div class="empty-state"><strong>尚无搜索分组</strong><span>在右边起个名字、挑几个频道就能建一个。</span></div>';
+    ef('icons', list);
     $('#group-editor-heading').textContent = active ? '编辑分组' : '新建分组';
-    $('#search-group-name').value = active ? active.name : '';
+    $('#search-group-status').textContent = active ? '修改后点「保存修改」' : '';
     $('#save-search-group-label').textContent = active ? '保存修改' : '创建分组';
     $('#delete-editor-group').disabled = !active;
     $('#use-group-for-search').disabled = !active;
     $('#group-editor-selection').textContent = numberText(state.groupEditorChannels.size, '0') + ' 已选';
     editorChannels.innerHTML = state.channels.length ? state.channels.map((channel) => {
       const id = String(channel.id); const selected = state.groupEditorChannels.has(id);
-      return '<label class="group-channel-option"><input type="checkbox" value="' + escapeAttr(id) + '" ' + (selected ? 'checked' : '') + '><span>' + escapeHtml(channel.title || channel.name || id) + '</span><small>' + numberText(channel.message_count, '0') + ' 条</small></label>';
-    }).join('') : '<div class="empty-mini">请先同步至少一个频道。</div>';
+      return '<label class="ef-wire" aria-current="' + selected + '"><input class="sr-only" type="checkbox" value="' + escapeAttr(id) + '" ' + (selected ? 'checked' : '') + '><span class="ef-wire__title">' + escapeHtml(channel.title || channel.name || id) + '</span><span class="ef-wire__meta ef-num">' + numberText(channel.message_count, '0') + '</span></label>';
+    }).join('') : '<div class="empty-state"><strong>还没有已索引的频道</strong><span>请先在「来源」里同步至少一个频道。</span></div>';
+  }
+  function fillGroupName() {
+    const active = state.searchGroups.find((group) => group.id === state.groupEditorId);
+    $('#search-group-name').value = active ? active.name : '';
   }
   function editSearchGroup(groupId) {
     const group = state.searchGroups.find((item) => item.id === groupId);
+    const changed = (group ? group.id : '') !== state.groupEditorId;
     state.groupEditorId = group ? group.id : '';
     state.groupEditorChannels = new Set(group ? group.channel_ids.map(String) : []);
-    renderSearchGroups();
+    renderSearchGroups(); fillGroupName();
+    if (changed) ef('cascade', $('#group-editor-channels'), { step: 8 });
   }
   function startNewSearchGroup() {
     state.groupEditorId = '';
     state.groupEditorChannels = new Set(state.activeSearchGroupId ? [] : state.selectedChannels);
-    renderSearchGroups(); $('#search-group-name').focus();
+    renderSearchGroups(); fillGroupName(); ef('cascade', $('#group-editor-channels'), { step: 8 }); $('#search-group-name').focus();
   }
   async function loadSearchGroups() {
     try {
@@ -632,27 +817,31 @@
   }
   async function saveSearchGroupEditor(event) {
     event.preventDefault();
-    const name = String(new FormData(event.currentTarget).get('name') || '').trim();
+    const name = String($('#search-group-name').value || '').trim();
     const channelIds = [...state.groupEditorChannels].map(Number).filter(Number.isFinite);
-    if (!name) return;
+    if (!name) { showToast('请先给分组起个名字。', 'error'); $('#search-group-name').focus(); return; }
     if (!channelIds.length) { showToast('请先选择至少一个频道，再保存搜索组。', 'error'); return; }
     try {
       const editing = state.groupEditorId;
       const group = await request(editing ? '/api/search-groups/' + encodeURIComponent(editing) : '/api/search-groups', { method: editing ? 'PUT' : 'POST', body: JSON.stringify({ name, channel_ids: channelIds }), validate: isRecord });
       state.searchGroups = editing ? state.searchGroups.map((item) => item.id === group.id ? group : item) : [...state.searchGroups, group];
       state.groupEditorId = group.id; state.groupEditorChannels = new Set(group.channel_ids.map(String));
-      renderSearchGroups(); markSearchDirty('已保存搜索组“' + group.name + '”');
+      renderSearchGroups(); fillGroupName(); markSearchDirty('已保存搜索组“' + group.name + '”');
+      showToast(editing ? '分组已保存' : '分组已创建', 'ok');
     } catch (error) { showToast(error.message, 'error'); }
   }
   async function deleteEditorSearchGroup() {
     const group = state.searchGroups.find((item) => item.id === state.groupEditorId);
-    if (!group || !window.confirm('删除搜索组“' + group.name + '”？')) return;
+    if (!group || !(await confirmAction('删除搜索组“' + group.name + '”？', { warn: '只删分组，本地档案不受影响', yes: '删除' }))) return;
     try {
       await request('/api/search-groups/' + encodeURIComponent(group.id), { method: 'DELETE' });
       state.searchGroups = state.searchGroups.filter((item) => item.id !== group.id); if (state.activeSearchGroupId === group.id) state.activeSearchGroupId = ''; state.groupEditorId = ''; state.groupEditorChannels.clear();
-      renderSearchGroups(); markSearchDirty('已删除搜索组“' + group.name + '”');
+      renderSearchGroups(); fillGroupName(); markSearchDirty('已删除搜索组“' + group.name + '”');
+      showToast('分组已删除', 'ok');
     } catch (error) { showToast(error.message, 'error'); }
   }
+
+  /* ---------- Sources and local archive ---------- */
   function renderIndexedChannels() {
     const target = $('#indexed-channels');
     const completedTarget = $('#completed-channels');
@@ -661,14 +850,19 @@
     $('#indexed-count').textContent = partial.length.toLocaleString('zh-CN') + ' 个来源';
     $('#completed-count').textContent = completed.length.toLocaleString('zh-CN') + ' 个来源';
     if (!state.channels.length) {
-      target.innerHTML = '<div class="empty-state"><strong>尚无本地档案来源</strong><span>完成同步后，来源会出现在这里。</span></div>';
+      target.innerHTML = '<div class="empty-mini">尚无本地档案来源，完成同步后会出现在这里。</div>';
       completedTarget.innerHTML = '<div class="empty-mini">完成全部历史同步的频道会自动归入这里。</div>';
       return;
     }
     const busy = syncIsActive();
-    const row = (channel, complete) => '<div class="source-row indexed-row"><div><strong>' + escapeHtml(channel.title || channel.name || '未命名来源') + '</strong><span>' + numberText(channel.message_count, '0') + ' 条本地消息' + (complete ? ' · <b class="auto-update-label">自动增量更新</b>' : '') + '</span></div><span class="source-row-actions"><button class="button button-ghost button-compact" type="button" data-verify-channel="' + escapeAttr(channel.id) + '" ' + (busy ? 'disabled' : '') + '>校验补全</button><button class="icon-button danger-icon" type="button" data-delete-channel="' + escapeAttr(channel.id) + '" ' + (busy ? 'disabled' : '') + ' aria-label="删除 ' + escapeAttr(channel.title || '来源') + ' 的本地档案" title="删除本地档案"><svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg></button></span></div>';
+    const row = (channel, complete) => '<div class="ef-strip source-strip"><span class="ef-strip__seat">' + iconMarkup(complete ? 'success' : 'folder') + '</span>'
+      + '<span class="ef-strip__title">' + escapeHtml(channel.title || channel.name || '未命名来源') + '</span>'
+      + '<span class="ef-strip__meta"><span class="ef-num">' + numberText(channel.message_count, '0') + '</span> 条' + (complete ? '<b> · 自动更新</b>' : '') + '</span>'
+      + '<span class="strip-actions"><button class="ef-bare" type="button" data-verify-channel="' + escapeAttr(channel.id) + '" ' + (busy ? 'disabled' : '') + ' aria-label="校验补全 ' + escapeAttr(channel.title || '来源') + '" title="校验补全">' + iconMarkup('shield') + '</button>'
+      + '<button class="ef-bare" type="button" data-delete-channel="' + escapeAttr(channel.id) + '" ' + (busy ? 'disabled' : '') + ' aria-label="删除 ' + escapeAttr(channel.title || '来源') + ' 的本地档案" title="删除本地档案">' + iconMarkup('trash') + '</button></span></div>';
     target.innerHTML = partial.length ? partial.map((channel) => row(channel, false)).join('') : '<div class="empty-mini">当前所有本地来源均已完成全部历史同步。</div>';
     completedTarget.innerHTML = completed.length ? completed.map((channel) => row(channel, true)).join('') : '<div class="empty-mini">尚无完成全部历史同步的频道。</div>';
+    ef('icons', target); ef('icons', completedTarget);
   }
   async function loadChannels() {
     try {
@@ -687,42 +881,59 @@
     if (state.selectedChannels.size === 0) state.selectedChannels = new Set(allIds);
     if (checked) state.selectedChannels.add(String(id)); else state.selectedChannels.delete(String(id));
     if (state.selectedChannels.size === allIds.length) state.selectedChannels.clear();
-    state.activeSearchGroupId = ''; renderSearchGroups(); renderChannelMenu(); markSearchDirty();
+    state.activeSearchGroupId = ''; renderSearchGroups(); syncChannelMenuChecks(); markSearchDirty();
   }
   function renderDialogFilters() {
-    $('#dialog-kind-filter').innerHTML = Object.entries(SOURCE_LABELS).map(([kind, label]) => '<button class="filter-chip ' + (state.dialogKind === kind ? 'selected' : '') + '" type="button" role="tab" data-kind="' + kind + '" aria-selected="' + (state.dialogKind === kind) + '">' + label + '</button>').join('');
+    const host = $('#dialog-kind-filter');
+    if (!host) return;
+    if (!host.dataset.ready) {
+      host.innerHTML = Object.entries(SOURCE_LABELS).map(([kind, label]) => '<button class="ef-caps__tab" type="button" role="tab" data-kind="' + kind + '" aria-selected="' + (state.dialogKind === kind) + '"><span>' + label + '</span></button>').join('');
+      host.dataset.ready = '1';
+      return;
+    }
+    $$('[data-kind]', host).forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.kind === state.dialogKind)));
   }
   function sourceKind(item) {
     const kind = String(item.kind || '').toLowerCase();
     return kind.includes('group') || kind.includes('chat') ? 'group' : 'channel';
   }
-  function renderDialogs() {
-    renderDialogFilters();
-    const target = $('#dialogs');
-    if (!state.dialogs.length) { target.innerHTML = '<div class="empty-state"><strong>尚未扫描来源</strong><span>扫描后选择需要同步的频道或群组。</span></div>'; updateSyncButton(); return; }
+  function visibleDialogs() {
     const archivedById = new Map(state.channels.map((item) => [String(item.id), item]));
-    const visible = state.dialogs.filter((item) => {
+    return state.dialogs.filter((item) => {
       const archived = archivedById.has(String(item.id));
       if (state.dialogKind === 'synced') return archived;
       if (state.dialogKind === 'unsynced') return !archived;
       return state.dialogKind === 'all' || sourceKind(item) === state.dialogKind;
     });
-    if (!visible.length) { target.innerHTML = '<div class="empty-state"><strong>该分类暂无来源</strong><span>扫描来源后可在此选择同步。</span></div>'; updateSyncButton(); return; }
+  }
+  function renderDialogs() {
+    renderDialogFilters();
+    const target = $('#dialogs');
+    const selectAll = $('#select-visible-dialogs');
+    if (!state.dialogs.length) { target.innerHTML = '<div class="empty-state"><strong>尚未扫描来源</strong><span>点右下角「扫描来源」，再挑要同步的频道或群组。</span></div>'; if (selectAll) selectAll.hidden = true; updateSyncButton(); return; }
+    const archivedById = new Map(state.channels.map((item) => [String(item.id), item]));
+    const visible = visibleDialogs();
+    if (selectAll) selectAll.hidden = !visible.length;
+    if (!visible.length) { target.innerHTML = '<div class="empty-state"><strong>该分类暂无来源</strong><span>换一个分类看看。</span></div>'; updateSyncButton(); return; }
     target.innerHTML = visible.map((item) => {
       const id = String(item.id); const kind = sourceKind(item);
       const archived = archivedById.get(id);
-      const archiveState = !archived ? ' · 未同步' : archived.full_history_synced ? ' · <b class="source-archive-label">已完成全部历史 · 自动更新</b>' : ' · <b class="source-archive-label">已同步 ' + numberText(archived.message_count, '0') + ' 条</b>';
-      return '<label class="source-row selectable-row"><input type="checkbox" value="' + escapeAttr(id) + '" ' + (state.selectedDialogs.has(id) ? 'checked' : '') + '><span class="source-row-copy"><strong>' + escapeHtml(item.title || item.name || id) + '</strong><small>' + (kind === 'group' ? '群组' : '频道') + (item.username ? ' · @' + escapeHtml(item.username) : '') + archiveState + '</small></span></label>';
+      const archiveState = !archived ? ' · 未同步' : archived.full_history_synced ? '<b> · 全部历史 · 自动更新</b>' : '<b> · 已同步 ' + numberText(archived.message_count, '0') + ' 条</b>';
+      const selected = state.selectedDialogs.has(id);
+      return '<label class="ef-wire" aria-current="' + selected + '"><input class="sr-only" type="checkbox" value="' + escapeAttr(id) + '" ' + (selected ? 'checked' : '') + '>' + iconMarkup(kind === 'group' ? 'users' : 'chat', 'wire-kind') + '<span class="ef-wire__title">' + escapeHtml(item.title || item.name || id) + '</span><span class="ef-wire__meta">' + (kind === 'group' ? '群组' : '频道') + (item.username ? ' · @' + escapeHtml(item.username) : '') + archiveState + '</span></label>';
     }).join('');
+    ef('icons', target);
+    ef('cascade', target, { step: 8 });
     updateSyncButton();
   }
   function updateSyncButton() {
     const queued = syncIsActive();
     $('#sync-button').disabled = !state.selectedDialogs.size || state.sync.starting;
     $('#sync-button').dataset.count = String(state.selectedDialogs.size);
-    $('#sync-button span').textContent = state.sync.starting ? '正在创建…' : queued ? '加入队列' : '开始同步';
+    $('#dialogs-picked').innerHTML = state.selectedDialogs.size ? '已选<b class="ef-num">' + state.selectedDialogs.size + '</b>个来源' : '';
+    $('#sync-button .ef-btn__label').textContent = state.sync.starting ? '正在创建…' : queued ? '加入队列' : '开始同步';
     $('#incremental-sync-button').disabled = !state.channels.some((channel) => Boolean(channel.full_history_synced)) || state.sync.starting;
-    $('#incremental-sync-button span').textContent = state.sync.starting ? '正在创建…' : queued ? '加入队列' : '更新已同步频道';
+    $('#incremental-sync-button .ef-btn__label').textContent = state.sync.starting ? '正在创建…' : queued ? '更新入队' : '更新已同步';
     renderIndexedChannels();
   }
   async function loadDialogs() {
@@ -736,7 +947,8 @@
     }
   }
   async function scanDialogs() {
-    const button = $('#scan-button'); button.disabled = true; button.querySelector('span').textContent = '扫描中…'; $('#scan-status').textContent = '正在读取 Telegram 来源…';
+    const button = $('#scan-button'); const label = $('#scan-button .ef-btn__label');
+    button.disabled = true; label.textContent = '扫描中…'; $('#scan-status').textContent = '正在读取 Telegram 来源…';
     try {
       const data = await request('/api/channels/scan', { method: 'POST', body: JSON.stringify({}) });
       state.dialogs = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : []);
@@ -745,7 +957,7 @@
       setGlobalStatus('来源扫描完成。', 'ok');
     } catch (error) {
       $('#scan-status').textContent = error.message; setGlobalStatus(error.message, error.kind === 'offline' ? 'offline' : 'error');
-    } finally { button.disabled = false; button.querySelector('span').textContent = '扫描来源'; }
+    } finally { button.disabled = false; label.textContent = '扫描来源'; }
   }
 
   const syncIsActive = () => Boolean(state.sync.jobId);
@@ -779,6 +991,7 @@
     const remaining = state.sync.jobs.filter((item) => syncJobIdentifier(item) !== id);
     state.sync.jobs = [job, ...remaining];
   }
+  // Each job is a task row (.ef-task): progress over its sources, the message count as the "reward", delete as the action.
   function renderSyncQueue() {
     const target = $('#sync-queue');
     if (!target) return;
@@ -787,9 +1000,14 @@
       const id = syncJobIdentifier(job);
       const label = job.state === 'running' ? '同步中' : job.state === 'queued' ? '排队' : job.state === 'completed' ? '已完成' : '失败';
       const mode = job.mode === 'verify' ? '校验补全' : job.mode === 'incremental' ? '增量更新' : '历史同步';
-      const detail = Number(job.messages_processed || 0).toLocaleString('zh-CN') + ' 条 · ' + Number(job.channels_completed || 0) + ' / ' + Number(job.channels_total || 0) + ' 个来源';
-      return '<div class="sync-queue-row" data-state="' + escapeAttr(job.state || '') + '" data-sync-job="' + escapeAttr(id) + '"><div><strong>' + escapeHtml(mode + ' · ' + label) + '</strong><small>' + escapeHtml(detail) + '</small></div><button class="icon-button danger-icon" type="button" data-delete-sync-job="' + escapeAttr(id) + '" aria-label="删除同步任务" title="删除此任务"><svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg></button></div>';
+      const total = Number(job.channels_total || 0); const done = Number(job.channels_completed || 0);
+      const progress = job.state === 'completed' ? 1 : total ? Math.min(1, done / total) : 0;
+      return '<div class="ef-task" data-state="' + (job.state === 'completed' ? 'done' : '') + '" data-job-state="' + escapeAttr(job.state || '') + '" data-sync-job="' + escapeAttr(id) + '" style="--ef-p:' + progress.toFixed(3) + '">'
+        + '<div class="ef-task__main"><div class="ef-task__title">' + escapeHtml(mode + ' · ' + label) + '</div><div class="ef-task__bar ef-num">' + done + '/' + total + '</div></div>'
+        + '<div class="ef-task__side"><span class="ef-task__reward ef-num">' + Number(job.messages_processed || 0).toLocaleString('zh-CN') + ' 条</span>'
+        + '<button class="ef-task__act" type="button" data-delete-sync-job="' + escapeAttr(id) + '" aria-label="删除同步任务" title="删除此任务">' + iconMarkup('trash') + '删除</button></div></div>';
     }).join('') : '<div class="empty-mini">当前没有同步任务。</div>';
+    ef('icons', target);
   }
   function applyRecoveredSyncJob(job) {
     const jobId = syncJobIdentifier(job);
@@ -838,10 +1056,11 @@
     const completedChannels = Number(job?.channels_completed ?? job?.completed_channels ?? 0);
     const processed = Number(job?.messages_processed ?? job?.processed ?? 0);
     const percent = job?.state === 'completed' ? 100 : totalChannels ? Math.min(99, Math.round(completedChannels / totalChannels * 100)) : 0;
-    $('#sync-overall').value = percent;
+    const overall = $('#sync-overall');
+    setVar(overall, '--ef-meter-p', percent / 100); overall.setAttribute('aria-valuenow', String(percent));
     panel.dataset.state = job?.state || (transientError ? 'retrying' : ''); panel.dataset.percent = String(percent); panel.dataset.processed = String(processed);
-    $('#sync-summary').textContent = percent + '% · ' + completedChannels + ' / ' + totalChannels + ' 个来源 · ' + processed.toLocaleString('zh-CN') + ' 条';
-    $('#sync-current').textContent = transientError || (current ? (current.title || '当前来源') + '：' + Number(current.processed || 0).toLocaleString('zh-CN') + ' 条' : job?.error || (job?.state === 'completed' ? '同步已完成。' : '正在准备同步任务…'));
+    $('#sync-summary').textContent = percent + '% · ' + completedChannels + '/' + totalChannels + ' 个来源 · ' + processed.toLocaleString('zh-CN') + ' 条';
+    $('#sync-current').textContent = transientError || (current ? (current.title || '当前来源') + '：' + Number(current.processed || 0).toLocaleString('zh-CN') + ' 条' : job?.error || (job?.state === 'completed' ? '同步已完成。' : job ? '正在准备同步任务…' : '没有进行中的同步。'));
     $('#sync-results').innerHTML = results.length ? results.map((item) => {
       const itemProcessed = Number(item.processed || 0);
       const target = Number(item.target ?? item.limit ?? (current?.channel_id === item.channel_id ? current.target : 0));
@@ -853,8 +1072,10 @@
       const verification = item.verification;
       const reconciliation = verification?.verified ? ' · 远端核对：补回 ' + Number(verification.restored_count || 0).toLocaleString('zh-CN') + ' 条，保留仅本地 ' + Number(verification.local_only_count || 0).toLocaleString('zh-CN') + ' 条' : '';
       const detail = (item.error || itemProcessed.toLocaleString('zh-CN') + ' 条 · 本地 ' + Number(item.stored_total || 0).toLocaleString('zh-CN') + ' 条') + check + reconciliation;
-      return '<div class="sync-row"><div><strong>' + escapeHtml(item.title || item.channel_title || '未命名来源') + '</strong><span class="sync-state" data-state="' + escapeAttr(item.state || '') + '">' + stateText + '</span></div><progress value="' + itemPercent + '" max="100">' + itemPercent + '%</progress><small>' + escapeHtml(detail) + '</small></div>';
-    }).join('') : '<div class="empty-mini">等待来源进度…</div>';
+      const tone = item.state === 'failed' ? '#FD7D7D' : itemDone ? '#BEDC32' : '#DCDCDC';
+      return '<div class="ef-glass sync-row"><div class="sync-row-top"><strong>' + escapeHtml(item.title || item.channel_title || '未命名来源') + '</strong><span class="sync-state" data-state="' + escapeAttr(item.state || '') + '">' + stateText + '</span></div>'
+        + '<div class="ef-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + itemPercent + '" style="--ef-meter-p:' + (itemPercent / 100) + ';--ef-meter-color:' + tone + '"></div><small>' + escapeHtml(detail) + '</small></div>';
+    }).join('') : '';
     renderSyncQueue();
   }
   async function pollSync() {
@@ -909,13 +1130,15 @@
       const submitted = new Set(ids.map(String));
       state.selectedDialogs = new Set([...state.selectedDialogs].filter((id) => !submitted.has(String(id))));
       state.sync.retry = 0; persistState(); renderDialogs(); renderSyncProgress(state.sync.job); updateSyncButton();
-      setGlobalStatus(result?.state === 'queued' ? '同步任务已加入队列。' : '同步任务已创建。', 'loading'); await pollSync();
+      setGlobalStatus(result?.state === 'queued' ? '同步任务已加入队列。' : '同步任务已创建。', 'loading');
+      showToast(result?.state === 'queued' ? '已加入同步队列' : '同步已开始', 'ok');
+      await pollSync();
     } catch (error) { setGlobalStatus(error.message, error.kind === 'offline' ? 'offline' : 'error'); showToast(error.message, error.kind === 'offline' ? 'offline' : 'error'); }
     finally { state.sync.starting = false; updateSyncButton(); }
   }
   async function deleteChannel(channelId) {
     const channel = state.channels.find((item) => String(item.id) === String(channelId));
-    if (!channel || !window.confirm('删除“' + (channel.title || '该来源') + '”的本地档案与收藏？')) return;
+    if (!channel || !(await confirmAction('删除“' + (channel.title || '该来源') + '”的本地档案与收藏？', { warn: '删除后不可恢复', yes: '删除' }))) return;
     try {
       const result = await request('/api/channels/' + encodeURIComponent(channelId), { method: 'DELETE' });
       state.selectedChannels.delete(String(channelId)); await loadChannels();
@@ -929,6 +1152,7 @@
       const data = await request('/api/search', { method: 'POST', safeRead: true, body: JSON.stringify({ bookmarked_only: true, media_types: [], limit: 200, offset: 0 }), timeout: SEARCH_TIMEOUT, validate: isRecord });
       const items = Array.isArray(data.items) ? data.items : [];
       items.forEach((item) => state.itemsById.set(String(item.id), item)); renderMessages(target, items);
+      if (!items.length) target.innerHTML = '<div class="empty-state"><strong>还没有收藏</strong><span>在搜索结果里点星标，消息就会留在这里。</span></div>';
       $('#saved-count').textContent = numberText(data.total ?? items.length, '0') + ' 条收藏';
     } catch (error) {
       target.innerHTML = '<div class="empty-state error-state"><strong>收藏读取失败</strong><span>' + escapeHtml(error.message) + '</span></div>'; $('#saved-count').textContent = '读取失败';
@@ -949,6 +1173,7 @@
       const result = await request('/api/sync/incremental', { method: 'POST', body: JSON.stringify({}) });
       if (!result?.job_id && !result?.id) {
         setGlobalStatus('没有需要更新的已同步频道。', 'ok');
+        showToast('没有需要更新的频道', 'ok');
         return;
       }
       state.sync.jobId = result.job_id || result.id;
@@ -960,7 +1185,7 @@
   async function verifyChannel(channelId) {
     const channel = state.channels.find((item) => String(item.id) === String(channelId));
     if (!channel || state.sync.starting) return;
-    if (!window.confirm('校验“' + (channel.title || '该来源') + '”的完整远端历史并补全缺失消息？校验完成后会启用自动增量更新。')) return;
+    if (!(await confirmAction('校验“' + (channel.title || '该来源') + '”的完整远端历史并补全缺失消息？', { yes: '开始校验' }))) return;
     state.sync.starting = true; updateSyncButton(); setGlobalStatus('正在校验并补全“' + (channel.title || '该来源') + '”…', 'loading');
     try {
       const result = await request('/api/channels/' + encodeURIComponent(channelId) + '/verify', { method: 'POST', body: JSON.stringify({}) });
@@ -973,7 +1198,7 @@
     finally { state.sync.starting = false; updateSyncButton(); }
   }
   async function deleteSyncTask(jobId = state.sync.jobId) {
-    if (!jobId || !window.confirm('删除这个同步任务？已经保存的本地消息会保留。')) return;
+    if (!jobId || !(await confirmAction('删除这个同步任务？', { warn: '已经保存的本地消息会保留', yes: '删除' }))) return;
     const button = $('[data-delete-sync-job="' + String(jobId).replace(/"/g, '') + '"]');
     if (button) button.disabled = true;
     const previousJob = state.sync.job;
@@ -996,16 +1221,23 @@
       if (restore) $('#auth-status').textContent = '正在自动恢复本机 Telegram 登录状态…';
       const status = await request('/api/status' + (restore ? '?restore=true' : ''), { timeout: restore ? TELEGRAM_AUTH_TIMEOUT : REQUEST_TIMEOUT, validate: isRecord });
       const authorized = Boolean(status.authorized); const configured = Boolean(status.configured); const sessionSaved = Boolean(status.session_saved); const sessionReady = authorized || sessionSaved;
-      $('#connection-dot').classList.toggle('muted', !authorized); $('#auth-status-dot').classList.toggle('muted', !authorized);
-        $('#connection-text').textContent = authorized ? ('已登录 ' + (status.phone || '')).trim() : sessionSaved ? '已登录（本地会话）' : configured ? '等待验证' : '未配置';
-        $('#rail-status-dot').classList.toggle('muted', !(authorized || sessionSaved)); $('#rail-status-text').textContent = authorized ? 'Telegram 已连接' : sessionSaved ? 'Telegram 已登录' : configured ? '等待登录验证' : '尚未连接';
+      const tone = authorized ? 'ok' : sessionSaved ? 'loading' : 'muted';
+      $('#connection-dot').dataset.tone = tone; $('#auth-status-dot').dataset.tone = tone;
+      $('#connection-text').textContent = authorized ? '已登录' : sessionSaved ? '本地会话' : configured ? '等待验证' : '未配置';
+      $('#conn').title = authorized && status.phone ? 'Telegram 已登录：' + status.phone : 'Telegram 连接状态';
       if (authorized) { $('#code-form').classList.add('hidden'); $('#auth-status').textContent = '已复用本地登录状态。'; }
-        else if (sessionReady) { $('#code-form').classList.add('hidden'); $('#auth-status').textContent = '已检测到本地登录状态，正在连接 Telegram。'; }
+      else if (sessionReady) { $('#code-form').classList.add('hidden'); $('#auth-status').textContent = '已检测到本地登录状态，正在连接 Telegram。'; }
       else { $('#code-form').classList.remove('hidden'); setCodeFormReady(state.auth.codeSent); }
     } catch (error) {
+      $('#connection-dot').dataset.tone = 'error';
       $('#connection-text').textContent = error.kind === 'offline' ? '离线' : '状态未知';
-      $('#rail-status-text').textContent = error.kind === 'offline' ? '当前离线' : '状态读取失败';
     }
+  }
+  function syncFormSegs(form) {
+    $$('.ef-seg[data-input]', form).forEach((seg) => {
+      const input = form.elements.namedItem(seg.dataset.input);
+      if (input) setSegValue(seg, input.value);
+    });
   }
   async function loadTelegramSettings() {
     try {
@@ -1013,6 +1245,7 @@
       ['api_id', 'phone', 'proxy_type', 'proxy_host', 'proxy_port', 'proxy_username'].forEach((key) => {
         const input = form.elements.namedItem(key); if (input && data[key] !== undefined && data[key] !== '') input.value = data[key];
       });
+      syncFormSegs(form);
       form.elements.namedItem('api_hash').placeholder = data.api_hash_saved ? '已保存，留空不变' : '留空保留已保存值';
       form.elements.namedItem('proxy_password').placeholder = data.proxy_password_saved ? '已保存，留空不变' : '留空保留已保存值';
     } catch (error) { $('#auth-status').textContent = error.message; }
@@ -1028,7 +1261,8 @@
   async function loadModelSettings() {
     try {
       const data = await request('/api/ai/settings', { validate: isRecord }); const form = $('#model-settings-form');
-      $$('input[name="mode"]', form).forEach((input) => { input.checked = input.value === (data.mode || 'disabled'); });
+      form.elements.namedItem('mode').value = data.mode || 'disabled';
+      syncFormSegs(form);
       ['local_base_url', 'cloud_base_url'].forEach((key) => { const input = form.elements.namedItem(key); if (input && data[key] !== undefined) input.value = data[key] || ''; });
       ['local', 'cloud'].forEach((provider) => setModelOptions(provider, [], data[provider + '_model'] || ''));
       form.elements.namedItem('cloud_api_key').placeholder = data.cloud_api_key ? '已保存，留空不变' : '留空保留已保存密钥';
@@ -1041,44 +1275,53 @@
       $('#ad-filter-keywords').value = Array.isArray(data.keywords) ? data.keywords.join('\n') : '';
     } catch (error) { $('#ad-filter-status').textContent = error.message; }
   }
+  // The model picker is an .ef-select backed by a hidden input of the same name, so FormData still sees the choice.
   function setModelOptions(provider, models, selected = null) {
-    const select = $('#model-settings-form').elements.namedItem(provider + '_model');
-    if (!select) return;
-    const current = selected === null ? String(select.value || '').trim() : String(selected || '').trim();
+    const form = $('#model-settings-form');
+    const input = form.elements.namedItem(provider + '_model');
+    const select = $('.ef-select[data-input="' + provider + '_model"]', form);
+    if (!input || !select) return;
+    const current = selected === null ? String(input.value || '').trim() : String(selected || '').trim();
     const values = [...new Set(models.filter(Boolean).map(String))];
     if (current && !values.includes(current)) values.unshift(current);
-    select.innerHTML = '<option value="">选择模型</option>' + values.map((model) => '<option value="' + escapeAttr(model) + '">' + escapeHtml(model) + '</option>').join('');
-    select.value = current || values[0] || '';
+    const next = current || values[0] || '';
+    input.value = next;
+    $('.ef-select__menu', select).innerHTML = values.length ? values.map((model) => selectOption(model, model, model === next)).join('') : '<p class="select-empty">先点右边的按钮获取模型列表</p>';
+    setSelectValue(select, next, next || '先获取模型列表');
+  }
+  function setModelButtonBusy(button, busy) {
+    button.innerHTML = iconMarkup(busy ? 'stop' : 'refresh');
+    button.title = busy ? '取消读取' : '获取模型';
+    button.setAttribute('aria-label', button.title);
+    ef('icons', button);
   }
   async function fetchModels(provider) {
     const record = state.models[provider]; const button = $('#get-' + provider + '-models');
     if (record.controller) {
-      record.controller.abort(); record.controller = null; button.textContent = '获取模型'; $('#model-status').textContent = '模型读取已取消。'; return;
+      record.controller.abort(); record.controller = null; setModelButtonBusy(button, false); $('#model-status').textContent = '模型读取已取消。'; return;
     }
     const settings = currentModelSettings(); const baseUrl = String(settings[provider + '_base_url'] || '').trim();
     if (!baseUrl) { $('#model-status').textContent = '请先填写服务地址。'; return; }
     const controller = new AbortController(); record.controller = controller; const sequence = ++record.sequence;
-    button.textContent = '取消读取'; $('#model-status').textContent = '正在读取' + (provider === 'local' ? '本地' : '云端') + '模型…';
+    setModelButtonBusy(button, true); $('#model-status').textContent = '正在读取' + (provider === 'local' ? '本地' : '云端') + '模型…';
     try {
       const data = await request('/api/ai/models', { method: 'POST', body: JSON.stringify({ provider, base_url: baseUrl, api_key: provider === 'cloud' ? settings.cloud_api_key || '' : '' }), controller, timeout: MODEL_TIMEOUT, validate: (body) => isRecord(body) && Array.isArray(body.models) });
       if (sequence !== record.sequence) return;
       setModelOptions(provider, data.models);
-      const modelInput = $('#model-settings-form').elements.namedItem(provider + '_model');
-      if (modelInput && !String(modelInput.value || '').trim() && data.models[0]) modelInput.value = data.models[0];
       $('#model-status').textContent = '已读取 ' + data.models.length.toLocaleString('zh-CN') + ' 个' + (provider === 'local' ? '本地' : '云端') + '模型，可直接测试当前选择。';
     } catch (error) { if (sequence === record.sequence && error.kind !== 'cancelled') $('#model-status').textContent = error.message; }
-    finally { if (sequence === record.sequence) { record.controller = null; button.textContent = '获取模型'; } }
+    finally { if (sequence === record.sequence) { record.controller = null; setModelButtonBusy(button, false); } }
   }
   async function testModel() {
-    const button = $('#test-model');
-    if (state.testController) { state.testController.abort(); state.testController = null; button.textContent = '测试连接'; $('#model-status').textContent = '连接测试已取消。'; return; }
-    const controller = new AbortController(); state.testController = controller; button.textContent = '取消测试'; $('#model-status').textContent = '正在测试当前填写的配置…';
+    const label = $('#test-model span');
+    if (state.testController) { state.testController.abort(); state.testController = null; label.textContent = '测试连接'; $('#model-status').textContent = '连接测试已取消。'; return; }
+    const controller = new AbortController(); state.testController = controller; label.textContent = '取消测试'; $('#model-status').textContent = '正在测试当前填写的配置…';
     try {
       const settings = currentModelSettings(); const provider = settings.mode === 'local' ? 'local' : 'cloud';
       const result = await request('/api/ai/test', { method: 'POST', controller, timeout: MODEL_TIMEOUT, body: JSON.stringify({ provider, base_url: settings[provider + '_base_url'] || '', model: settings[provider + '_model'] || '', api_key: provider === 'cloud' ? settings.cloud_api_key || '' : '' }), validate: isRecord });
       $('#model-status').textContent = (result.message || '连接正常') + ' · ' + (result.provider || '') + ' / ' + (result.model || '');
     } catch (error) { if (error.kind !== 'cancelled') $('#model-status').textContent = error.message; }
-    finally { if (state.testController === controller) state.testController = null; button.textContent = '测试连接'; }
+    finally { if (state.testController === controller) state.testController = null; label.textContent = '测试连接'; }
   }
 
   async function saveTelegramSettings(event) {
@@ -1101,7 +1344,7 @@
     submit.disabled = true; $('#auth-status').textContent = '正在验证…';
     try {
       await request('/api/auth/verify', { method: 'POST', body: JSON.stringify(formValues(form)), timeout: TELEGRAM_AUTH_TIMEOUT, validate: isRecord });
-      state.auth.codeSent = false; form.classList.add('hidden'); $('#auth-status').textContent = '登录成功，状态已保存在本机。'; await refreshStatus();
+      state.auth.codeSent = false; form.classList.add('hidden'); $('#auth-status').textContent = '登录成功，状态已保存在本机。'; showToast('登录成功', 'ok'); await refreshStatus();
     } catch (error) { $('#auth-status').textContent = error.message; }
     finally { submit.disabled = false; }
   }
@@ -1112,6 +1355,7 @@
     try {
       const data = await request('/api/ai/settings', { method: 'PUT', body: JSON.stringify(currentModelSettings()), validate: isRecord });
       $('#model-status').textContent = data.cloud_api_key ? '模型设置已保存，云端密钥保持本机。' : '模型设置已保存。';
+      showToast('模型设置已保存', 'ok');
     } catch (error) { $('#model-status').textContent = error.message; }
     finally { submit.disabled = false; }
   }
@@ -1122,6 +1366,7 @@
       const keywords = $('#ad-filter-keywords').value.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
       const data = await request('/api/ad-filters', { method: 'PUT', body: JSON.stringify({ keywords }), validate: isRecord });
       $('#ad-filter-keywords').value = (data.keywords || []).join('\n'); $('#ad-filter-status').textContent = '广告规则已保存。';
+      showToast('广告规则已保存', 'ok');
       void runSearch({ reset: true, explicit: false });
     } catch (error) { $('#ad-filter-status').textContent = error.message; }
     finally { button.disabled = false; }
@@ -1130,7 +1375,7 @@
     const query = $('#query').value.trim(); const mode = modeOverride || state.searchMode;
     const hasEffectiveTags = state.tags.effective.length > 0;
     const natural = mode === 'natural' && explicit && (Boolean(query) || hasEffectiveTags);
-    if (mode === 'natural' && !query && !hasEffectiveTags && explicit) { $('#search-state').textContent = '自然语言搜索需要输入内容或有效标签。'; $('#query').focus(); return; }
+    if (mode === 'natural' && !query && !hasEffectiveTags && explicit) { setSearchState('自然语言搜索需要输入内容或有效标签', 'attention'); $('#query').focus(); return; }
     if (reset) state.page.offset = 0;
     state.searchController?.abort();
     const sequence = ++state.searchSequence; const controller = new AbortController(); state.searchController = controller;
@@ -1142,18 +1387,19 @@
       if (sequence !== state.searchSequence) return;
       const items = data.items; const previousOffset = state.page.offset;
       renderMessages($('#results'), items, !reset);
+      if (reset) { const scroller = $('#results-scroll'); if (scroller) scroller.scrollTop = 0; }
       state.page.total = numberOrNull(data.total) ?? items.length; state.page.offset = previousOffset + items.length;
       $('#result-count').textContent = numberText(state.page.total, '0') + ' 条消息';
       const hiddenAds = Number(data.hidden_ad_count || 0);
-      $('#result-context').textContent = (natural ? ' · 自然语言标签' : ' · 普通全文') + (!state.showHiddenAds && hiddenAds ? ' · 已隐藏 ' + hiddenAds + ' 条广告/重复' : '');
+      $('#result-context').textContent = (natural ? '自然语言标签' : '普通全文') + (!state.showHiddenAds && hiddenAds ? ' · 已隐藏 ' + hiddenAds + ' 条广告/重复' : '');
       $('#result-page').textContent = state.page.total > state.page.offset ? '已显示 ' + state.page.offset : '已显示全部';
       $('#load-more').classList.toggle('hidden', state.page.offset >= state.page.total || !items.length);
       updateTagAnalysis(data, natural); setGlobalStatus(natural ? '自然语言搜索完成。' : '全文搜索完成。', 'ok');
-      $('#search-state').textContent = '结果已更新'; $('#search-state').dataset.tone = 'ok';
+      setSearchState('结果已更新', 'ok');
     } catch (error) {
       if (sequence !== state.searchSequence || error.kind === 'cancelled') return;
       if (reset) $('#results').innerHTML = '<div class="empty-state error-state"><strong>搜索失败</strong><span>' + escapeHtml(error.message) + '</span></div>';
-      $('#search-state').textContent = error.message; $('#search-state').dataset.tone = error.kind === 'offline' ? 'offline' : 'error';
+      setSearchState(error.message, error.kind === 'offline' ? 'offline' : 'error');
       setGlobalStatus(error.message, error.kind === 'offline' ? 'offline' : 'error');
     } finally {
       if (sequence === state.searchSequence) { state.searchController = null; setSearchBusy(false, natural ? 'natural' : 'full'); }
@@ -1162,36 +1408,38 @@
   function cancelSearch() {
     if (!state.searchBusy) return;
     state.searchController?.abort(); state.searchSequence += 1; state.searchController = null; setSearchBusy(false);
-    $('#search-state').textContent = '搜索已取消'; $('#search-state').dataset.tone = 'attention';
+    setSearchState('搜索已取消', 'attention');
   }
   function switchView(view) {
     if (!VIEW_META[view]) return;
-    state.activeView = view; const meta = VIEW_META[view];
-    $('#section-label').textContent = meta.label; $('#page-title').textContent = meta.title; $('#page-subtitle').textContent = meta.subtitle;
+    const changed = state.activeView !== view;
+    state.activeView = view;
+    $('#page-title').textContent = '// TeleScope/' + VIEW_META[view].title;
+    if (ui.tabs) ui.tabs.pick(VIEW_ORDER.indexOf(view), true);
+    else $$('#tabs .ef-tabs__tab').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.view === view)));
     $$('.view').forEach((section) => section.classList.toggle('active', section.id === view + '-view'));
-    $$('.nav-item').forEach((button) => { const active = button.dataset.view === view; button.classList.toggle('active', active); if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
-    document.body.classList.remove('rail-open'); persistState();
+    // Switching pages: the old page is cut on the spot, a few blank frames, then the new one fades in (EF.swap).
+    if (ui.viewShown && changed) ef('swap', $('#' + view + '-view'));
+    ui.viewShown = true;
+    closeChannelMenu(); persistState();
     if (view === 'saved') void loadSaved();
     if (view === 'groups') { void loadChannels(); void loadSearchGroups(); }
     if (view === 'sources') { void loadDialogs(); void loadChannels(); if (state.sync.recovered && state.sync.jobId) void pollSync(); }
   }
+  function stepView(delta) {
+    const index = VIEW_ORDER.indexOf(state.activeView);
+    switchView(VIEW_ORDER[(index + delta + VIEW_ORDER.length) % VIEW_ORDER.length]);
+  }
+  function setSearchMode(mode) {
+    state.searchMode = mode === 'natural' ? 'natural' : 'full';
+    setSegValue($('#search-mode'), state.searchMode, 'mode');
+  }
 
   function bindEvents() {
-    $$('.nav-item').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.view)));
-    $('#rail-open').addEventListener('click', () => document.body.classList.add('rail-open'));
-    $('#rail-close').addEventListener('click', () => document.body.classList.remove('rail-open'));
-    $('#rail-collapse').addEventListener('click', () => setRailCollapsed(!document.body.classList.contains('rail-collapsed')));
-    $('#theme-toggle').addEventListener('click', (event) => {
-      const next = currentTheme() === 'dark' ? 'light' : 'dark';
-      const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (typeof document.startViewTransition !== 'function' || reduceMotion) { applyTheme(next); return; }
-      // Reveal the new theme as a circle growing out of the toggle button.
-      const rect = event.currentTarget.getBoundingClientRect(); const rootStyle = document.documentElement.style;
-      const x = rect.left + rect.width / 2; const y = rect.top + rect.height / 2;
-      rootStyle.setProperty('--vt-x', x + 'px'); rootStyle.setProperty('--vt-y', y + 'px');
-      rootStyle.setProperty('--vt-r', Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + 'px');
-      document.startViewTransition(() => applyTheme(next));
-    });
+    ui.tabs = ef('tabs', $('#tabs'), (index, tab) => switchView(tab.dataset.view)) || null;
+    if (!ui.tabs) $$('#tabs .ef-tabs__tab').forEach((tab) => tab.addEventListener('click', () => switchView(tab.dataset.view)));
+    $$('#tabs .ef-key').forEach((key, index) => key.addEventListener('click', () => stepView(index === 0 ? -1 : 1)));
+
     $('#search-form').addEventListener('submit', (event) => { event.preventDefault(); persistState(); void runSearch({ reset: true, explicit: true }); });
     $('#cancel-search').addEventListener('click', cancelSearch);
     $('#query').addEventListener('input', () => {
@@ -1202,28 +1450,31 @@
       $('#apply-tags').disabled = !state.tags.effective.length;
       markSearchDirty('输入已变更 · 提交搜索');
     });
-    $('#query').addEventListener('keydown', (event) => { if (event.key === 'Escape') cancelSearch(); });
-    $$('input[name="search-mode"]').forEach((input) => input.addEventListener('change', () => { state.searchMode = input.value; markSearchDirty((input.value === 'natural' ? '自然语言' : '普通全文') + ' · 提交搜索'); }));
-    $$('#media-types .filter-chip').forEach((chip) => chip.addEventListener('click', () => {
-      const selected = !chip.classList.contains('selected'); chip.classList.toggle('selected', selected); chip.setAttribute('aria-pressed', String(selected));
-      if (selected) state.mediaTypes.add(chip.dataset.type); else state.mediaTypes.delete(chip.dataset.type); markSearchDirty();
-    }));
+    bindSeg($('#search-mode'), (index, option) => { state.searchMode = option.dataset.mode === 'natural' ? 'natural' : 'full'; markSearchDirty((state.searchMode === 'natural' ? '自然语言' : '普通全文') + ' · 提交搜索'); });
+    $('#media-types').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-type]');
+      if (!chip) return;
+      const selected = chip.getAttribute('aria-selected') !== 'true';
+      setCapsSelected(chip, selected);
+      if (selected) state.mediaTypes.add(chip.dataset.type); else state.mediaTypes.delete(chip.dataset.type);
+      markSearchDirty();
+    });
     $('#from-date').addEventListener('change', () => markSearchDirty());
     $('#until-date').addEventListener('change', () => markSearchDirty());
-    $('#sort-order').addEventListener('change', () => { persistState(); void runSearch({ reset: true, explicit: false }); });
+    bindSelect($('#sort-select'), (value, option) => { $('#sort-order').value = option.dataset.value === 'asc' ? 'asc' : 'desc'; persistState(); void runSearch({ reset: true, explicit: false }); });
     $('#minimum-results').addEventListener('input', () => { state.tags.threshold = Math.min(200, Math.max(1, Number($('#minimum-results').value) || 1)); persistState(); });
     $('#tag-filter').addEventListener('input', () => { state.tags.filter = $('#tag-filter').value.trim().toLowerCase(); state.tags.dictionaryLimit = TAG_DICTIONARY_PAGE_SIZE; renderTagDictionary(); });
     $('#tag-dictionary').addEventListener('click', handleDictionaryAction); $('#ranked-tags').addEventListener('click', handleTagAction); $('#effective-tags').addEventListener('click', handleTagAction);
     $('#clear-effective-tags').addEventListener('click', () => { state.tags.effective = []; renderTagAnalysis(); });
     $('#apply-tags').addEventListener('click', () => {
       if (!state.tags.effective.length) return;
-      state.searchMode = 'natural'; $$('input[name="search-mode"]').forEach((input) => { input.checked = input.value === 'natural'; });
+      setSearchMode('natural');
       persistState(); void runSearch({ reset: true, explicit: true });
     });
     $('#clear-filters').addEventListener('click', () => {
-      $('#query').value = ''; $('#from-date').value = ''; $('#until-date').value = ''; $('#sort-order').value = 'desc'; state.selectedChannels.clear(); state.mediaTypes = new Set(Object.keys(MEDIA_LABELS));
-      $$('#media-types .filter-chip').forEach((chip) => { chip.classList.add('selected'); chip.setAttribute('aria-pressed', 'true'); });
-      renderChannelMenu(); markSearchDirty('筛选已清除 · 提交搜索');
+      $('#query').value = ''; $('#from-date').value = ''; $('#until-date').value = ''; $('#sort-order').value = 'desc'; setSelectValue($('#sort-select'), 'desc');
+      state.selectedChannels.clear(); state.activeSearchGroupId = ''; state.mediaTypes = new Set(Object.keys(MEDIA_LABELS));
+      syncMediaChips(); renderSearchGroups(); renderChannelMenu(); markSearchDirty('筛选已清除 · 提交搜索');
     });
     $('#load-more').addEventListener('click', () => { if (!state.searchBusy && state.page.offset < state.page.total) void runSearch({ reset: false, explicit: true }); });
     $('#refresh-saved').addEventListener('click', () => void loadSaved());
@@ -1231,29 +1482,97 @@
       event.stopPropagation(); const menu = $('#channel-menu'); const closed = menu.classList.toggle('hidden'); $('#channel-picker').setAttribute('aria-expanded', String(!closed));
     });
     $('#channel-menu').addEventListener('change', (event) => { if (event.target.matches('input[type="checkbox"]')) updateChannelSelection(event.target.value, event.target.checked); });
-    $('#channel-menu').addEventListener('click', (event) => { if (event.target.closest('[data-clear-channels]')) { state.selectedChannels.clear(); state.activeSearchGroupId = ''; renderSearchGroups(); renderChannelMenu(); markSearchDirty(); } });
-    $('#search-group-picker').addEventListener('change', () => applySearchGroup($('#search-group-picker').value));
+    $('#channel-menu').addEventListener('click', (event) => { if (event.target.closest('[data-clear-channels]')) { state.selectedChannels.clear(); state.activeSearchGroupId = ''; renderSearchGroups(); syncChannelMenuChecks(); markSearchDirty(); } });
+    bindSelect($('#search-group-picker'), (value, option) => applySearchGroup(option.dataset.value || ''));
     $('#new-search-group').addEventListener('click', () => startNewSearchGroup());
     $('#search-group-editor-form').addEventListener('submit', (event) => void saveSearchGroupEditor(event));
-    $('#group-editor-channels').addEventListener('change', (event) => { if (!event.target.matches('input[type="checkbox"]')) return; if (event.target.checked) state.groupEditorChannels.add(String(event.target.value)); else state.groupEditorChannels.delete(String(event.target.value)); renderSearchGroupWorkspace(); });
-    $('#search-group-list').addEventListener('click', (event) => { const edit = event.target.closest('[data-edit-search-group]'); if (edit) { editSearchGroup(edit.dataset.editSearchGroup); return; } const use = event.target.closest('[data-use-search-group]'); if (use) { applySearchGroup(use.dataset.useSearchGroup); switchView('search'); void runSearch({ reset: true, explicit: true }); } });
-    $('#use-group-for-search').addEventListener('click', () => { if (!state.groupEditorId) return; applySearchGroup(state.groupEditorId); switchView('search'); void runSearch({ reset: true, explicit: true }); });
+    $('#group-editor-channels').addEventListener('change', (event) => {
+      if (!event.target.matches('input[type="checkbox"]')) return;
+      const id = String(event.target.value);
+      if (event.target.checked) state.groupEditorChannels.add(id); else state.groupEditorChannels.delete(id);
+      event.target.closest('.ef-wire')?.setAttribute('aria-current', String(event.target.checked));
+      $('#group-editor-selection').textContent = numberText(state.groupEditorChannels.size, '0') + ' 已选';
+    });
+    const useGroup = (groupId) => { applySearchGroup(groupId); switchView('search'); void runSearch({ reset: true, explicit: true }); };
+    $('#search-group-list').addEventListener('click', (event) => { const use = event.target.closest('[data-use-search-group]'); if (use) { useGroup(use.dataset.useSearchGroup); return; } const edit = event.target.closest('[data-edit-search-group]'); if (edit) editSearchGroup(edit.dataset.editSearchGroup); });
+    $('#search-group-list').addEventListener('keydown', (event) => { if (event.key !== 'Enter' && event.key !== ' ') return; const edit = event.target.closest('[data-edit-search-group]'); if (edit && event.target === edit) { event.preventDefault(); editSearchGroup(edit.dataset.editSearchGroup); } });
+    $('#use-group-for-search').addEventListener('click', () => { if (state.groupEditorId) useGroup(state.groupEditorId); });
     $('#delete-editor-group').addEventListener('click', () => void deleteEditorSearchGroup());
-    document.addEventListener('click', (event) => { if (!event.target.closest('.channel-filter')) { $('#channel-menu').classList.add('hidden'); $('#channel-picker').setAttribute('aria-expanded', 'false'); } });
-    $('#dialog-kind-filter').addEventListener('click', (event) => { const button = event.target.closest('[data-kind]'); if (button) { state.dialogKind = button.dataset.kind; renderDialogs(); } });
-    $('#dialogs').addEventListener('change', (event) => { if (!event.target.matches('input[type="checkbox"]')) return; const id = String(event.target.value); if (event.target.checked) state.selectedDialogs.add(id); else state.selectedDialogs.delete(id); updateSyncButton(); });
+    document.addEventListener('click', (event) => { if (!event.target.closest?.('.channel-filter')) closeChannelMenu(); });
+
+    const kindTabs = ef('tabs', $('#dialog-kind-filter'), (index, tab) => { state.dialogKind = tab.dataset.kind; renderDialogs(); });
+    if (!kindTabs) $('#dialog-kind-filter').addEventListener('click', (event) => { const button = event.target.closest('[data-kind]'); if (button) { state.dialogKind = button.dataset.kind; renderDialogs(); } });
+    $('#dialogs').addEventListener('change', (event) => {
+      if (!event.target.matches('input[type="checkbox"]')) return;
+      const id = String(event.target.value);
+      if (event.target.checked) state.selectedDialogs.add(id); else state.selectedDialogs.delete(id);
+      event.target.closest('.ef-wire')?.setAttribute('aria-current', String(event.target.checked));
+      updateSyncButton();
+    });
+    $('#select-visible-dialogs').addEventListener('click', () => {
+      const visible = visibleDialogs().map((item) => String(item.id));
+      const all = visible.length && visible.every((id) => state.selectedDialogs.has(id));
+      visible.forEach((id) => { if (all) state.selectedDialogs.delete(id); else state.selectedDialogs.add(id); });
+      $$('#dialogs input[type="checkbox"]').forEach((input) => { input.checked = state.selectedDialogs.has(String(input.value)); input.closest('.ef-wire')?.setAttribute('aria-current', String(input.checked)); });
+      updateSyncButton();
+    });
     $('#scan-button').addEventListener('click', () => void scanDialogs()); $('#sync-button').addEventListener('click', () => void startSync()); $('#incremental-sync-button').addEventListener('click', () => void startIncrementalSync()); $('#sync-queue').addEventListener('click', (event) => { const button = event.target.closest('[data-delete-sync-job]'); if (button) void deleteSyncTask(button.dataset.deleteSyncJob); });
     ['#indexed-channels', '#completed-channels'].forEach((selector) => { const target = $(selector); target.addEventListener('click', (event) => { const verify = event.target.closest('[data-verify-channel]'); if (verify) { void verifyChannel(verify.dataset.verifyChannel); return; } const button = event.target.closest('[data-delete-channel]'); if (button) void deleteChannel(button.dataset.deleteChannel); }); });
-    $('#sync-all-history').addEventListener('change', () => { $('#sync-limit').disabled = $('#sync-all-history').checked; });
-    $('#show-hidden-ads').addEventListener('change', () => { state.showHiddenAds = $('#show-hidden-ads').checked; void runSearch({ reset: true, explicit: false }); });
+    bindSeg($('#sync-scope'), (index) => { $('#sync-all-history').checked = index === 1; $('#sync-limit').disabled = index === 1; });
+    $('#show-hidden-ads').addEventListener('change', () => {
+      state.showHiddenAds = $('#show-hidden-ads').checked;
+      setCapsSelected($('#ads-toggle'), state.showHiddenAds);
+      void runSearch({ reset: true, explicit: false });
+    });
     $('#settings-form').addEventListener('submit', (event) => void saveTelegramSettings(event)); $('#code-form').addEventListener('submit', (event) => void verifyTelegram(event));
     $('#model-settings-form').addEventListener('submit', (event) => void saveModelSettings(event));
     $('#ad-filter-form').addEventListener('submit', (event) => void saveAdFilters(event));
-    $$('input[name="mode"]').forEach((input) => input.addEventListener('change', updateModelFields));
+    // Segmented switches and selects inside forms write into the hidden input named by data-input.
+    $$('.ef-seg[data-input]').forEach((seg) => bindSeg(seg, (index, option) => {
+      const input = seg.closest('form')?.elements.namedItem(seg.dataset.input);
+      if (input) input.value = option.dataset.value || '';
+      if (seg.dataset.input === 'mode') updateModelFields();
+    }));
+    $$('.ef-select[data-input]').forEach((select) => bindSelect(select, (value, option) => {
+      const input = select.closest('form')?.elements.namedItem(select.dataset.input);
+      if (input) input.value = option.dataset.value || '';
+    }));
     $('#get-local-models').addEventListener('click', () => void fetchModels('local')); $('#get-cloud-models').addEventListener('click', () => void fetchModels('cloud')); $('#test-model').addEventListener('click', () => void testModel());
+
     $('#close-dialog').addEventListener('click', closeDetail);
-    $('#message-dialog').addEventListener('click', (event) => { const action = event.target.closest('[data-action="bookmark"]'); const card = action?.closest('[data-message-id]'); if (card) void toggleBookmark(card.dataset.messageId); });
-    $('#message-dialog').addEventListener('cancel', (event) => { event.preventDefault(); closeDetail(); });
+    $('#message-scrim').addEventListener('click', closeDetail);
+    $('#message-dialog').addEventListener('click', (event) => {
+      const action = event.target.closest('[data-action]');
+      if (!action) return;
+      if (action.dataset.action === 'bookmark') { const id = $('#message-dialog').dataset.messageId; if (id) void toggleBookmark(id); }
+      if (action.dataset.action === 'open-link' && action.dataset.href) window.open(action.dataset.href, '_blank', 'noopener,noreferrer');
+    });
+    $('#confirm-yes').addEventListener('click', () => settleConfirm(true));
+    $('#confirm-no').addEventListener('click', () => settleConfirm(false));
+    $('#confirm-scrim').addEventListener('click', () => settleConfirm(false));
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (confirmIsOpen()) { event.preventDefault(); settleConfirm(false); return; }
+        if (detailIsOpen()) { event.preventDefault(); closeDetail(); return; }
+        if (closeChannelMenu()) return;
+        cancelSearch();
+        return;
+      }
+      if (confirmIsOpen()) {
+        if (event.key === 'Enter' && document.activeElement?.id !== 'confirm-no') { event.preventDefault(); settleConfirm(true); }
+        return;
+      }
+      if (detailIsOpen()) return;
+      const typing = Boolean(event.target?.closest?.('input, textarea, select, [contenteditable="true"]'));
+      const key = String(event.key || '').toLowerCase();
+      if ((event.ctrlKey && key === 'k') || (!typing && key === '/')) {
+        event.preventDefault(); switchView('search'); $('#query').focus(); $('#query').select?.(); return;
+      }
+      if (typing || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (key === 'q') stepView(-1);
+      if (key === 'e') stepView(1);
+    });
   }
   function renderInitialUi() {
     renderChannelMenu(); renderSearchGroups(); renderIndexedChannels(); renderDialogFilters(); renderDialogs(); renderTagAnalysis(); updateModelFields(); updateSyncButton();
@@ -1263,9 +1582,7 @@
     else { setGlobalStatus('当前离线，读取请求将退避。', 'offline'); if (state.sync.recovered && state.sync.jobId) scheduleSyncPoll(30000); }
   }
   function boot() {
-    applyTheme(currentTheme(), false);
     restoreUi();
-    try { setRailCollapsed(localStorage.getItem(RAIL_STORAGE_KEY) === '1'); } catch (_) { setRailCollapsed(false); }
     renderInitialUi(); bindResultActions($('#results')); bindResultActions($('#saved-results')); bindEvents();
     const syncRecovery = recoverSync();
     switchView(state.activeView);

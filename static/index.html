@@ -3,212 +3,311 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#0c0c0c">
   <title>TeleScope | 本地消息档案</title>
-  <script>
-    (() => {
-      try {
-        const saved = localStorage.getItem('telescope.theme');
-        const theme = saved === 'light' || saved === 'dark'
-          ? saved
-          : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = theme;
-      } catch (_) { /* Theme preference is optional. */ }
-    })();
-  </script>
-  <link rel="stylesheet" href="/static/style.css?v=20261114-motion">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/endfield/endfield.css?v=20261206-ef">
+  <link rel="stylesheet" href="/static/style.css?v=20261206-ef">
 </head>
 <body>
-  <svg class="icon-sprite" aria-hidden="true" focusable="false">
-    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="m16 16 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></symbol>
-    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></symbol>
-    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4L3 10m0 0V4m0 6h6M4 13a8 8 0 0 0 14.6 4L21 14m0 0v6m0-6h-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
-    <symbol id="icon-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></symbol>
-    <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.7L6 21V4.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></symbol>
-    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
-    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 9 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
-    <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></symbol>
-    <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"></rect></symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
-    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></symbol>
-    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2m16.2-6.2-1.4 1.4M6.7 17.3l-1.4 1.4m0-12.9 1.4 1.4m10.2 10.2 1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></symbol>
-    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20 15.2A8.6 8.6 0 0 1 8.8 4 8.6 8.6 0 1 0 20 15.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
-    <symbol id="icon-layers" viewBox="0 0 24 24"><path d="M12 3.5 3.5 8 12 12.5 20.5 8 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
-    <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"></circle><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"></circle></symbol>
-    <symbol id="icon-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <filter id="ef-thin" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="gamma" exponent="1.4"/></feComponentTransfer></filter>
   </svg>
 
-  <div class="app-shell">
-    <aside class="rail" id="app-rail">
-      <div class="rail-top">
-        <div class="brand-lockup">
-          <span class="brand-mark" aria-hidden="true">T</span>
-          <div><strong>TeleScope</strong><span>LOCAL MESSAGE ARCHIVE</span></div>
-        </div>
-        <button class="icon-button rail-collapse" id="rail-collapse" type="button" aria-label="收起导航" title="收起导航" aria-expanded="true"><svg class="icon"><use href="#icon-chevron"></use></svg></button><button class="icon-button rail-close" id="rail-close" type="button" aria-label="关闭导航" title="关闭导航"><svg class="icon"><use href="#icon-close"></use></svg></button>
-        <nav class="primary-nav" aria-label="主导航">
-          <button class="nav-item active" type="button" data-view="search" aria-current="page"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-search"></use></svg></span><span class="nav-copy"><b>Search</b><small>搜索档案</small></span></button>
-          <button class="nav-item" type="button" data-view="saved"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-bookmark"></use></svg></span><span class="nav-copy"><b>Saved</b><small>收藏消息</small></span></button>
-          <button class="nav-item" type="button" data-view="groups"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-layers"></use></svg></span><span class="nav-copy"><b>Search Groups</b><small>维护搜索范围</small></span></button>
-          <button class="nav-item" type="button" data-view="sources"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-refresh"></use></svg></span><span class="nav-copy"><b>Sources / Sync</b><small>来源与同步</small></span></button>
-          <button class="nav-item" type="button" data-view="settings"><span class="nav-index" aria-hidden="true"><svg class="icon"><use href="#icon-sliders"></use></svg></span><span class="nav-copy"><b>Settings</b><small>连接设置</small></span></button>
-        </nav>
-      </div>
-      <div class="rail-bottom">
-        <div class="rail-status"><span class="status-dot" id="rail-status-dot"></span><span id="rail-status-text">正在读取状态</span></div>
-        <p class="rail-note">本地保存 · 原消息可回跳</p>
-      </div>
-    </aside>
+  <div class="stage ef-root" id="stage">
+    <main class="ef-page" id="page">
+      <i class="ef-page__tl"></i>
+      <i class="ef-page__bl"></i>
+      <h1 class="ef-page__title ef-thin" id="page-title">// TeleScope/搜索</h1>
 
-    <main class="app-main">
-      <header class="topbar">
-        <button class="icon-button menu-trigger" id="rail-open" type="button" aria-label="打开导航" title="打开导航"><svg class="icon"><use href="#icon-menu"></use></svg></button>
-        <div class="topbar-heading">
-          <p class="eyebrow">TELESCOPE / <span id="section-label">ARCHIVE</span></p>
-          <h1 id="page-title">Search</h1>
-          <p id="page-subtitle">从完整本地档案中检索、筛选并回到原消息。</p>
-        </div>
-        <div class="topbar-actions"><button class="icon-button" id="theme-toggle" type="button" aria-label="切换暗色主题" title="切换暗色主题" aria-pressed="false"><svg class="icon" aria-hidden="true"><use id="theme-toggle-icon" href="#icon-moon"></use></svg></button><div class="topbar-status" aria-live="polite"><span class="status-dot muted" id="connection-dot"></span><span id="connection-text">未连接</span></div></div>
-      </header>
+      <nav class="ef-tabs ef-tabs--label" id="tabs" role="tablist" aria-label="主导航">
+        <span class="ef-key">Q</span>
+        <button class="ef-tabs__tab" type="button" role="tab" data-view="search" aria-selected="true"><i data-ef-icon="search"></i><span>搜索</span></button>
+        <button class="ef-tabs__tab" type="button" role="tab" data-view="saved" aria-selected="false"><i data-ef-icon="star"></i><span>收藏</span></button>
+        <button class="ef-tabs__tab" type="button" role="tab" data-view="groups" aria-selected="false"><i data-ef-icon="layers"></i><span>分组</span></button>
+        <button class="ef-tabs__tab" type="button" role="tab" data-view="sources" aria-selected="false"><i data-ef-icon="sync"></i><span>来源</span></button>
+        <button class="ef-tabs__tab" type="button" role="tab" data-view="settings" aria-selected="false"><i data-ef-icon="settings"></i><span>设置</span></button>
+        <span class="ef-key">E</span>
+      </nav>
 
-      <div class="global-status" id="global-status" role="status" aria-live="polite">
-        <span class="status-mark" aria-hidden="true"></span><span id="global-status-text">准备就绪</span>
-      </div>
+      <div class="ef-pill conn" id="conn" aria-live="polite"><i class="tone-dot" id="connection-dot" data-tone="muted"></i><span>TELEGRAM</span><i class="ef-pill__sep"></i><span class="ef-pill__val" id="connection-text">未连接</span></div>
 
-      <section class="view active" id="search-view" aria-labelledby="search-heading">
-        <div class="view-heading">
-          <div><p class="section-code">ARCHIVE / 01</p><h2 id="search-heading">搜索档案</h2></div>
-          <p class="heading-note">普通全文与自然语言标签筛选并列运行。</p>
-        </div>
-        <div class="search-layout">
-          <div class="search-column">
-            <form class="command-bar" id="search-form">
-              <div class="command-line">
-                <label class="sr-only" for="query">搜索词</label>
-                <div class="query-field"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><input id="query" name="query" type="search" autocomplete="off" maxlength="500" placeholder="关键词、#标签、&quot;精确短语&quot;，或用 AND/OR（&amp;/|）组合…"><kbd class="kbd" title="按 / 或 Ctrl+K 快速聚焦">/</kbd></div>
-                <button class="button button-primary" id="search-button" type="submit"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span>提交搜索</span></button>
-                <button class="icon-button cancel-button hidden" id="cancel-search" type="button" aria-label="取消搜索" title="取消搜索"><svg class="icon"><use href="#icon-stop"></use></svg></button>
-              </div>
-              <div class="command-footer">
-                <fieldset class="segmented" aria-label="搜索模式">
-                  <legend class="sr-only">搜索模式</legend>
-                  <label><input type="radio" name="search-mode" value="full" checked><span>普通全文</span></label>
-                  <label><input type="radio" name="search-mode" value="natural"><span>自然语言</span></label>
-                </fieldset>
-                <span class="command-state" id="search-state">等待输入</span>
-              </div>
-            </form>
-
-            <div class="filter-strip" aria-label="搜索筛选">
-              <div class="filter-block filter-media"><span class="filter-label">内容类型</span><div class="chip-row" id="media-types">
-                <button class="filter-chip selected" type="button" data-type="text" aria-pressed="true">文本</button>
-                <button class="filter-chip selected" type="button" data-type="image" aria-pressed="true">图片</button>
-                <button class="filter-chip selected" type="button" data-type="video" aria-pressed="true">视频</button>
-                <button class="filter-chip selected" type="button" data-type="document" aria-pressed="true">文件</button>
-                <button class="filter-chip selected" type="button" data-type="audio" aria-pressed="true">音频</button>
-                <button class="filter-chip selected" type="button" data-type="link" aria-pressed="true">链接</button>
-              </div></div>
-              <div class="filter-block channel-filter">
-                <span class="filter-label">频道范围</span>
-                <button class="select-trigger" id="channel-picker" type="button" aria-expanded="false" aria-controls="channel-menu">全部已索引频道 <span id="channel-count">0</span><svg class="icon" aria-hidden="true"><use href="#icon-chevron"></use></svg></button>
-                <div class="search-group-control"><select id="search-group-picker" aria-label="选择搜索组"><option value="">全部已索引频道</option></select></div>
-                <div class="popover hidden" id="channel-menu" role="listbox" aria-label="频道范围"></div>
-              </div>
-               <label class="filter-block date-filter"><span class="filter-label">起始日期</span><input id="from-date" type="date"></label>
-               <label class="filter-block date-filter"><span class="filter-label">结束日期</span><input id="until-date" type="date"></label>
-               <label class="filter-block date-filter"><span class="filter-label">时间排序</span><select id="sort-order" aria-label="时间排序"><option value="desc">最新优先</option><option value="asc">最早优先</option></select></label>
-               <label class="check-label"><input id="show-hidden-ads" type="checkbox"><span>显示广告/重复</span></label><button class="text-button clear-button" id="clear-filters" type="button">清除筛选</button>
-            </div>
-
-            <div class="results-head">
-              <div><strong id="result-count" data-countup>正在读取档案…</strong><span id="result-context" class="muted-text"></span></div>
-              <span id="result-page" class="muted-text"></span>
-            </div>
-            <div class="results" id="results" aria-live="polite" aria-busy="false"></div>
-            <button class="button button-secondary load-more hidden" id="load-more" type="button">加载更多</button>
+      <!-- ── 搜索 ─────────────────────────────────────────── -->
+      <section class="view active" id="search-view" aria-label="搜索档案">
+        <form id="search-form" class="contents" autocomplete="off">
+          <label class="ef-input" id="query-box"><span class="sr-only">搜索词</span><input id="query" name="query" type="search" maxlength="500" spellcheck="false" placeholder="关键词、#标签、&quot;精确短语&quot;，或 AND / OR（& / |）组合…"><i data-ef-icon="search"></i></label>
+          <div class="ef-seg" id="search-mode" role="group" aria-label="搜索模式">
+            <button class="ef-seg__opt" type="button" data-mode="full" aria-pressed="true">普通全文</button>
+            <button class="ef-seg__opt" type="button" data-mode="natural" aria-pressed="false">自然语言</button>
           </div>
+          <button class="ef-btn ef-btn--float ef-btn--sm ef-btn--white" id="search-button" type="submit" data-ef-stay><i class="ef-btn__halo"></i><i class="ef-btn__lead"></i><span class="ef-btn__label">提交搜索</span></button>
+          <button class="ef-round hidden" id="cancel-search" type="button" aria-label="取消搜索" title="取消搜索 (Esc)"><i data-ef-icon="stop"></i></button>
+        </form>
 
-          <aside class="tag-console" aria-labelledby="tag-console-heading">
-            <div class="panel-heading"><div><p class="section-code">TAG INTELLIGENCE</p><h2 id="tag-console-heading">本地标签字典</h2></div><span class="panel-count" id="tag-dictionary-count" data-countup>0</span></div>
-            <label class="field-inline" for="tag-filter"><span>过滤字典</span><input id="tag-filter" type="search" autocomplete="off" placeholder="#tag"></label>
-            <div class="tag-dictionary" id="tag-dictionary" role="list" aria-label="完整本地标签字典"></div>
-            <p class="panel-status" id="tag-dictionary-status">正在读取本地标签…</p>
-
-            <div class="tag-analysis" aria-live="polite">
-              <div class="panel-heading compact"><h3>搜索标签分析</h3><span id="tag-analysis-state" class="muted-text">尚未提交</span></div>
-              <div class="metric-grid">
-                <div class="metric"><span>Ranked tags</span><strong id="ranked-count" data-countup>0</strong></div>
-                <div class="metric"><span>Effective tags</span><strong id="effective-count" data-countup>0</strong></div>
-                <label class="metric metric-input" for="minimum-results"><span>Minimum results</span><input id="minimum-results" type="number" min="1" max="200" value="12" inputmode="numeric"></label>
-                <div class="metric"><span>Initial count</span><strong id="initial-count" data-countup>—</strong></div>
-                <div class="metric"><span>Final count</span><strong id="final-count" data-countup>—</strong></div>
-              </div>
-              <div class="tag-group"><div class="tag-group-heading"><h3>Ranked tags</h3><span class="muted-text">相关度顺序</span></div><div class="tag-chips" id="ranked-tags"></div></div>
-              <div class="tag-group"><div class="tag-group-heading"><h3>Effective tags</h3><button class="text-button" id="clear-effective-tags" type="button">清空</button></div><div class="tag-chips editable" id="effective-tags"></div><button class="button button-secondary apply-tags" id="apply-tags" type="button">应用标签并搜索</button></div>
-              <div class="tag-group trace-group"><div class="tag-group-heading"><h3>Relaxation trace</h3><span class="muted-text">逐步放宽</span></div><ol class="trace-list" id="tag-trace"></ol></div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <section class="view" id="saved-view" aria-labelledby="saved-heading">
-        <div class="view-heading"><div><p class="section-code">ARCHIVE / 02</p><h2 id="saved-heading">Saved</h2></div><button class="icon-button" id="refresh-saved" type="button" aria-label="刷新收藏" title="刷新收藏"><svg class="icon"><use href="#icon-refresh"></use></svg></button></div>
-        <div class="section-intro"><p>只显示已收藏的本地消息，原消息链接保持可用。</p><strong id="saved-count" data-countup>正在读取…</strong></div>
-        <div class="results" id="saved-results" aria-live="polite"></div>
-      </section>
-
-      <section class="view" id="groups-view" aria-labelledby="groups-heading">
-        <div class="view-heading"><div><p class="section-code">ARCHIVE / 03</p><h2 id="groups-heading">搜索分组</h2></div><button class="button button-secondary" id="new-search-group" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>新建分组</span></button></div>
-        <div class="section-intro"><p>从已索引频道创建固定搜索范围；组内成员可随时增删。</p><span id="search-group-status" class="status-copy" aria-live="polite"></span></div>
-        <div class="group-workspace"><aside class="group-list-panel" aria-label="搜索分组列表"><div class="panel-heading compact"><h3>已有分组</h3><span id="search-group-count" data-countup class="panel-count">0</span></div><div id="search-group-list" class="group-list"></div></aside><section class="group-editor" aria-labelledby="group-editor-heading"><div class="panel-heading"><div><p class="section-code">SEARCH SCOPE</p><h3 id="group-editor-heading">新建分组</h3></div><button class="text-button" id="use-group-for-search" type="button" disabled>用于搜索</button></div><form id="search-group-editor-form"><label class="group-name-field">分组名称<input id="search-group-name" name="name" maxlength="48" required placeholder="例如：常用 ACG 来源"></label><div class="group-editor-heading"><span>已索引频道</span><strong id="group-editor-selection">0 已选</strong></div><div id="group-editor-channels" class="group-channel-list"></div><div class="group-editor-actions"><button class="button button-primary" type="submit"><span id="save-search-group-label">创建分组</span></button><button class="button button-ghost" id="delete-editor-group" type="button" disabled>删除分组</button></div></form></section></div>
-      </section>
-
-      <section class="view" id="sources-view" aria-labelledby="sources-heading">
-        <div class="view-heading"><div><p class="section-code">ARCHIVE / 04</p><h2 id="sources-heading">Sources / Sync</h2></div><span class="view-stamp">TELEGRAM / LOCAL</span></div>
-        <div class="section-intro"><p>扫描可访问来源，选择后同步到本地档案。删除只影响本地副本。</p><span id="scan-status" class="status-copy" aria-live="polite"></span></div>
-        <div class="sources-layout"><div class="sources-primary"><div class="sync-command">
-          <div class="sync-command-main"><button class="button button-primary" id="scan-button" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg><span>扫描来源</span></button><button class="button button-secondary" id="sync-button" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>开始同步</span></button><button class="button button-secondary" id="incremental-sync-button" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg><span>更新已同步频道</span></button></div>
-          <div class="sync-options"><label>每个来源 <input id="sync-limit" type="number" min="1" max="10000" value="2000" inputmode="numeric"> 条</label><label class="check-label"><input id="sync-all-history" type="checkbox"><span>全部历史</span></label></div>
-        </div><div class="source-toolbar"><div><h3>可访问来源 <button class="text-button select-visible" id="select-visible-dialogs" type="button" hidden>全选当前</button></h3><p>扫描结果仅在本地保留。</p></div><div class="chip-row" id="dialog-kind-filter" role="tablist" aria-label="来源类型"></div></div><div class="source-list" id="dialogs" aria-live="polite"></div></div>
-          <aside class="sources-sidebar" aria-label="本地同步状态"><section class="indexed-section" aria-labelledby="indexed-heading"><div class="source-toolbar"><div><h3 id="indexed-heading">本地档案</h3><p>尚未完成全部历史同步的来源。</p></div><span id="indexed-count" class="muted-text"></span></div><div class="source-list" id="indexed-channels"></div></section><section class="completed-section" aria-labelledby="completed-heading"><div class="source-toolbar"><div><h3 id="completed-heading">已同步完整历史</h3><p>应用启动时自动读取新消息；也可立即更新。</p></div><span id="completed-count" class="muted-text"></span></div><div class="source-list" id="completed-channels"></div></section><section class="sync-progress hidden" id="sync-progress" aria-live="polite"><div class="sync-hero"><div class="sync-ring" aria-hidden="true"><svg class="ring" viewBox="0 0 64 64"><defs><linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#64d2ff"></stop><stop offset=".55" stop-color="#0a84ff"></stop><stop offset="1" stop-color="#5e5ce6"></stop></linearGradient></defs><circle class="ring-track" cx="32" cy="32" r="27"></circle><circle class="ring-fill" id="sync-ring-fill" cx="32" cy="32" r="27" pathLength="100"></circle></svg><span class="ring-label" id="sync-ring-label">0%</span><svg class="ring-check" viewBox="0 0 24 24"><path d="m6.5 12.5 3.8 3.8 7.2-8" pathLength="24"></path></svg></div><div class="sync-hero-copy"><h3>同步任务</h3><p id="sync-current">等待任务状态…</p><div class="sync-figure"><strong id="sync-processed">0</strong><span>条消息</span><span class="sync-rate" id="sync-rate"></span></div></div></div><strong class="sync-summary" id="sync-summary">0%</strong><progress id="sync-overall" value="0" max="100">0%</progress><div class="sync-results" id="sync-results"></div><div class="sync-queue" id="sync-queue"></div></section></aside></div>
-      </section>
-
-      <section class="view" id="settings-view" aria-labelledby="settings-heading">
-        <div class="view-heading"><div><p class="section-code">ARCHIVE / 05</p><h2 id="settings-heading">Settings</h2></div><span class="view-stamp">PRIVATE CONFIG</span></div>
-        <div class="settings-grid">
-          <div class="settings-column">
-            <section class="settings-section" aria-labelledby="telegram-heading"><div class="section-intro"><div><h3 id="telegram-heading">Telegram 连接</h3><p>登录状态与代理配置保存在本机。</p></div><span id="auth-status-dot" class="status-dot muted"></span></div>
-              <form class="settings-form" id="settings-form">
-                <div class="form-grid"><label>API ID<input name="api_id" type="number" min="1" required placeholder="123456"></label><label>手机号<input name="phone" required autocomplete="tel" placeholder="+86"></label></div>
-                <label>API Hash<input name="api_hash" type="password" autocomplete="new-password" placeholder="留空保留已保存值"></label>
-                <fieldset class="proxy-fieldset"><legend>Clash 代理</legend><div class="form-grid"><label>协议<select name="proxy_type"><option value="socks5">SOCKS5</option><option value="http">HTTP CONNECT</option></select></label><label>主机<input name="proxy_host" required value="127.0.0.1" autocomplete="off"></label><label>端口<input name="proxy_port" type="number" min="1" max="65535" required value="7890"></label><label>用户名<input name="proxy_username" autocomplete="username"></label><label>密码<input name="proxy_password" type="password" autocomplete="current-password" placeholder="留空保留已保存值"></label></div></fieldset>
-                <button class="button button-primary form-submit" type="submit">保存并发送验证码</button>
-              </form>
-              <form class="settings-form code-form" id="code-form"><div class="code-form-heading"><div><p class="section-code">LOGIN / CODE</p><h4>输入验证码</h4></div><span id="code-form-state">请先发送验证码</span></div><label>验证码<input name="code" inputmode="numeric" autocomplete="one-time-code" required disabled placeholder="Telegram 验证码"></label><label>两步验证密码<input name="password" type="password" autocomplete="current-password" disabled placeholder="仅开启两步验证时填写"></label><button class="button button-primary form-submit" type="submit" disabled>完成登录</button></form>
-              <p class="form-status" id="auth-status" role="status" aria-live="polite"></p>
-            </section>
-
-            <section class="settings-section" aria-labelledby="model-heading"><div class="section-intro"><div><h3 id="model-heading">自然语言模型</h3><p>只在提交自然语言搜索时参与标签选择。</p></div></div>
-              <form class="settings-form" id="model-settings-form">
-                <fieldset class="mode-fieldset"><legend>连接模式</legend><div class="segmented mode-segmented"><label><input type="radio" name="mode" value="disabled" checked><span>关闭</span></label><label><input type="radio" name="mode" value="local"><span>Local</span></label><label><input type="radio" name="mode" value="cloud"><span>Cloud</span></label><label><input type="radio" name="mode" value="hybrid"><span>Hybrid</span></label></div></fieldset>
-                <div class="provider-fields" id="local-fields"><div class="provider-title"><h4>Local</h4><span>Ollama / OpenAI-compatible</span></div><label>地址<input name="local_base_url" value="http://127.0.0.1:11434" inputmode="url"></label><label>模型<div class="input-action"><select name="local_model" aria-label="选择本地模型"><option value="">先获取模型列表</option></select><button class="text-button model-button" id="get-local-models" data-provider="local" type="button">获取模型</button></div></label></div>
-                <div class="provider-fields" id="cloud-fields"><div class="provider-title"><h4>Cloud</h4><span>OpenAI-compatible</span></div><label>地址<input name="cloud_base_url" placeholder="https://api.example.com/v1" inputmode="url"></label><label>模型<div class="input-action"><select name="cloud_model" aria-label="选择云端模型"><option value="">先获取模型列表</option></select><button class="text-button model-button" id="get-cloud-models" data-provider="cloud" type="button">获取模型</button></div></label><label>API Key<input name="cloud_api_key" type="password" autocomplete="new-password" placeholder="留空保留已保存密钥"></label></div>
-                <div class="form-actions"><button class="button button-primary" type="submit">保存模型设置</button><button class="button button-secondary" id="test-model" type="button">测试连接</button></div>
-              </form>
-              <p class="form-status" id="model-status" role="status" aria-live="polite"></p>
-            </section>
-            <section class="settings-section" aria-labelledby="ad-filter-heading"><div class="section-intro"><div><h3 id="ad-filter-heading">广告筛选</h3><p>关键词命中与同频道重复内容只在搜索结果中隐藏，不会删除本地档案。</p></div></div><form class="settings-form" id="ad-filter-form"><label>屏蔽关键词<textarea id="ad-filter-keywords" rows="5" placeholder="每行一个关键词，例如：推广&#10;联系我&#10;example.com"></textarea></label><button class="button button-primary" type="submit">保存广告规则</button></form><p class="form-status" id="ad-filter-status" role="status" aria-live="polite"></p></section>
+        <div class="filter-row" id="filter-row" aria-label="搜索筛选">
+          <div class="ef-caps ef-caps--sm" id="media-types" role="group" aria-label="内容类型">
+            <button class="ef-caps__tab" type="button" data-type="text" aria-selected="true"><i data-ef-icon="chat"></i><span>文本</span></button>
+            <button class="ef-caps__tab" type="button" data-type="image" aria-selected="true"><i data-ef-icon="image"></i><span>图片</span></button>
+            <button class="ef-caps__tab" type="button" data-type="video" aria-selected="true"><i data-ef-icon="video"></i><span>视频</span></button>
+            <button class="ef-caps__tab" type="button" data-type="document" aria-selected="true"><i data-ef-icon="file"></i><span>文件</span></button>
+            <button class="ef-caps__tab" type="button" data-type="audio" aria-selected="true"><i data-ef-icon="music"></i><span>音频</span></button>
+            <button class="ef-caps__tab" type="button" data-type="link" aria-selected="true"><i data-ef-icon="share"></i><span>链接</span></button>
           </div>
-          <aside class="settings-aside"><p class="section-code">LOCAL POLICY</p><h3>档案原则</h3><dl><div><dt>内容</dt><dd>消息正文与元数据只留在本机。</dd></div><div><dt>媒体</dt><dd>同步保存可检索信息，不下载媒体文件。</dd></div><div><dt>跳转</dt><dd>每条消息保留 Telegram 原消息链接。</dd></div></dl></aside>
+          <i class="ef-vsep row-sep"></i>
+          <div class="ef-caps ef-caps--sm">
+            <label class="ef-caps__tab" id="ads-toggle" aria-selected="false" title="显示被广告规则或同频道重复隐藏的消息"><input id="show-hidden-ads" type="checkbox" class="sr-only"><i data-ef-icon="eye"></i><span>广告/重复</span></label>
+          </div>
         </div>
+        <button class="ef-chip" id="clear-filters" type="button">清除筛选<i data-ef-icon="refresh"></i></button>
+
+        <div class="ef-select ef-select--sm" id="search-group-picker" aria-label="搜索组">
+          <button class="ef-select__btn" type="button" aria-haspopup="listbox"><span>全部已索引频道</span></button>
+          <div class="ef-select__menu" role="listbox"></div>
+        </div>
+        <div class="channel-filter" id="channel-scope">
+          <button class="ef-chip" id="channel-picker" type="button" aria-expanded="false" aria-controls="channel-menu"><span>频道 <b class="ef-num" id="channel-count">0</b></span><i data-ef-icon="chevron-down"></i></button>
+          <div class="ef-pop ef-pop--down hidden" id="channel-menu" role="listbox" aria-label="频道范围" aria-multiselectable="true"></div>
+        </div>
+        <label class="ef-input date-box" id="from-box"><span class="date-cap">自</span><input id="from-date" type="date" aria-label="起始日期"></label>
+        <label class="ef-input date-box" id="until-box"><span class="date-cap">至</span><input id="until-date" type="date" aria-label="结束日期"></label>
+        <input id="sort-order" type="hidden" value="desc">
+        <div class="ef-select ef-select--sm" id="sort-select" aria-label="时间排序">
+          <button class="ef-select__btn" type="button" aria-haspopup="listbox"><span>最新优先</span></button>
+          <div class="ef-select__menu" role="listbox">
+            <button class="ef-select__opt" type="button" role="option" data-value="desc" aria-selected="true"><span>最新优先</span></button>
+            <button class="ef-select__opt" type="button" role="option" data-value="asc" aria-selected="false"><span>最早优先</span></button>
+          </div>
+        </div>
+
+        <div class="ef-namebar" id="results-bar"><span class="namebar-text"><b id="result-count" class="ef-num">正在读取档案…</b><span id="result-context"></span><span id="result-page"></span></span><i data-ef-icon="search"></i></div>
+        <span class="ef-stamp search-state" id="search-state" aria-live="polite">等待输入</span>
+        <section class="ef-frame" id="results-frame">
+          <div class="ef-viewport scroller" id="results-scroll" data-bar="results-thumb">
+            <div class="ef-msgs feed" id="results" aria-live="polite" aria-busy="false"></div>
+            <button class="ef-chip load-more hidden" id="load-more" type="button">加载更多<i data-ef-icon="chevron-down"></i></button>
+          </div>
+        </section>
+        <div class="ef-scroll" id="results-thumb"><i class="ef-scroll__thumb"></i></div>
+
+        <aside class="tag-console" aria-label="标签">
+          <h2 class="ef-heading" id="tag-head"><span>本地标签字典</span></h2>
+          <span class="head-count ef-num" id="tag-dictionary-count">0</span>
+          <label class="ef-input" id="tag-filter-box"><span class="sr-only">过滤字典</span><input id="tag-filter" type="search" spellcheck="false" placeholder="过滤字典 #tag"><i data-ef-icon="filter"></i></label>
+          <div class="ef-viewport scroller tag-cloud" id="tag-dictionary" role="list" aria-label="完整本地标签字典"></div>
+          <p class="note" id="tag-dictionary-status">正在读取本地标签…</p>
+
+          <h2 class="ef-heading" id="analysis-head"><span>搜索标签分析</span></h2>
+          <span class="head-count" id="tag-analysis-state">尚未提交</span>
+          <div class="ef-viewport scroller" id="analysis" aria-live="polite">
+            <div class="metric-grid">
+              <div class="ef-pill"><span>排序标签</span><i class="ef-pill__sep"></i><span class="ef-pill__val ef-num" id="ranked-count">0</span></div>
+              <div class="ef-pill"><span>有效标签</span><i class="ef-pill__sep"></i><span class="ef-pill__val ef-num" id="effective-count">0</span></div>
+              <div class="ef-pill"><span>初始结果</span><i class="ef-pill__sep"></i><span class="ef-pill__val ef-num" id="initial-count">—</span></div>
+              <div class="ef-pill"><span>最终结果</span><i class="ef-pill__sep"></i><span class="ef-pill__val ef-num" id="final-count">—</span></div>
+              <label class="ef-pill metric-input" for="minimum-results"><span>最少结果</span><i class="ef-pill__sep"></i><input class="ef-pill__val ef-num" id="minimum-results" type="number" min="1" max="200" value="12" inputmode="numeric"></label>
+            </div>
+            <div class="tag-group"><p class="group-cap">排序标签<small>相关度顺序 · 点击加入</small></p><div class="tag-chips" id="ranked-tags"></div></div>
+            <div class="tag-group"><p class="group-cap">有效标签<small>点击移除</small><button class="ef-bare" id="clear-effective-tags" type="button" aria-label="清空有效标签" title="清空"><i data-ef-icon="trash"></i></button></p><div class="tag-chips" id="effective-tags"></div>
+              <button class="ef-chip apply-tags" id="apply-tags" type="button" data-ef-stay>应用标签并搜索<i data-ef-icon="search"></i></button></div>
+            <div class="tag-group"><p class="group-cap">放宽轨迹<small>逐步放宽</small></p><ol class="trace-list" id="tag-trace"></ol></div>
+          </div>
+          <div class="ef-scroll" id="analysis-thumb"><i class="ef-scroll__thumb"></i></div>
+        </aside>
       </section>
+
+      <!-- ── 收藏 ─────────────────────────────────────────── -->
+      <section class="view" id="saved-view" aria-label="收藏">
+        <p class="intro" id="saved-intro">只显示已收藏的本地消息，原消息链接保持可用。</p>
+        <button class="ef-chip" id="refresh-saved" type="button" data-ef-stay>刷新收藏<i data-ef-icon="refresh"></i></button>
+        <div class="ef-namebar" id="saved-bar" style="--ef-namebar-tone:#17CDFB; --ef-namebar-cap:#C4C9C8"><span class="namebar-text"><b id="saved-count" class="ef-num">正在读取…</b></span><i data-ef-icon="star"></i></div>
+        <section class="ef-frame" id="saved-frame">
+          <div class="ef-viewport scroller" id="saved-scroll" data-bar="saved-thumb">
+            <div class="ef-msgs feed feed--wide" id="saved-results" aria-live="polite"></div>
+          </div>
+        </section>
+        <div class="ef-scroll" id="saved-thumb"><i class="ef-scroll__thumb"></i></div>
+      </section>
+
+      <!-- ── 分组 ─────────────────────────────────────────── -->
+      <section class="view" id="groups-view" aria-label="搜索分组">
+        <h2 class="ef-heading" id="group-list-head"><span>已有分组</span></h2>
+        <span class="head-count ef-num" id="search-group-count">0</span>
+        <div class="ef-viewport scroller" id="search-group-list" aria-label="搜索分组列表"></div>
+        <button class="ef-chip" id="new-search-group" type="button">新建分组<i data-ef-icon="plus"></i></button>
+
+        <h2 class="ef-heading" id="group-editor-head"><span id="group-editor-heading">新建分组</span></h2>
+        <span class="head-count" id="search-group-status" aria-live="polite"></span>
+        <form id="search-group-editor-form" class="contents" autocomplete="off">
+          <div class="ef-glass ef-field" id="group-name-field"><span class="ef-field__label">分组名称</span>
+            <div class="ef-field__ctl"><label class="ef-input"><input id="search-group-name" name="name" maxlength="48" required placeholder="例如：常用 ACG 来源"><i data-ef-icon="edit"></i></label></div></div>
+          <p class="list-cap" id="group-channels-cap">从已索引频道里挑选<b class="ef-num" id="group-editor-selection">0 已选</b></p>
+          <div class="ef-viewport scroller wire-list wire-list--cols" id="group-editor-channels" data-bar="group-thumb"></div>
+          <div class="ef-scroll" id="group-thumb"><i class="ef-scroll__thumb"></i></div>
+          <button class="ef-round" id="delete-editor-group" type="button" disabled aria-label="删除分组" title="删除分组"><i data-ef-icon="trash"></i></button>
+          <i class="ef-vsep" id="group-vsep"></i>
+          <button class="ef-btn ef-btn--float ef-btn--sm ef-btn--dark" id="use-group-for-search" type="button" disabled><i class="ef-btn__halo"></i><i class="ef-btn__lead"></i><span class="ef-btn__label">用于搜索</span></button>
+          <button class="ef-btn ef-btn--float ef-btn--white ef-btn--bright" id="save-search-group" type="submit" data-ef-stay><i class="ef-btn__halo"></i><i class="ef-btn__lead"></i><span class="ef-btn__label" id="save-search-group-label">创建分组</span><span class="ef-btn__disc"><i data-ef-icon="check"></i></span></button>
+        </form>
+      </section>
+
+      <!-- ── 来源与同步 ───────────────────────────────────── -->
+      <section class="view" id="sources-view" aria-label="来源与同步">
+        <h2 class="ef-heading" id="dialogs-head"><span>可访问来源</span></h2>
+        <span class="head-count" id="scan-status" aria-live="polite"></span>
+        <div class="ef-caps ef-caps--sm" id="dialog-kind-filter" role="tablist" aria-label="来源类型"></div>
+        <span class="head-count" id="dialogs-picked" aria-live="polite"></span>
+        <button class="ef-chip" id="select-visible-dialogs" type="button" hidden>全选当前<i data-ef-icon="check"></i></button>
+        <div class="ef-viewport scroller wire-list" id="dialogs" aria-live="polite" data-bar="dialogs-thumb"></div>
+        <div class="ef-scroll" id="dialogs-thumb"><i class="ef-scroll__thumb"></i></div>
+
+        <label class="ef-input limit-box" id="limit-box"><span class="date-cap">每个来源</span><input id="sync-limit" type="number" min="1" max="10000" value="2000" inputmode="numeric" aria-label="每个来源的同步条数"><span class="date-cap">条</span></label>
+        <input id="sync-all-history" type="checkbox" hidden>
+        <div class="ef-seg" id="sync-scope" role="group" aria-label="同步范围">
+          <button class="ef-seg__opt" type="button" aria-pressed="true">按条数</button>
+          <button class="ef-seg__opt" type="button" aria-pressed="false">全部历史</button>
+        </div>
+
+        <h2 class="ef-heading" id="archive-head"><span>本地档案</span></h2>
+        <div class="ef-viewport scroller" id="archive-scroll" data-bar="archive-thumb">
+          <p class="list-cap">尚未完成全部历史同步<b id="indexed-count"></b></p>
+          <div class="strip-list" id="indexed-channels"></div>
+          <p class="list-cap">已同步完整历史 · 启动时自动读取新消息<b id="completed-count"></b></p>
+          <div class="strip-list" id="completed-channels"></div>
+        </div>
+        <div class="ef-scroll" id="archive-thumb"><i class="ef-scroll__thumb"></i></div>
+
+        <h2 class="ef-heading" id="sync-head"><span>同步任务</span></h2>
+        <div class="ef-viewport scroller" id="sync-scroll" data-bar="sync-thumb">
+          <section class="sync-progress hidden" id="sync-progress" aria-live="polite">
+            <div class="ef-glass ef-glass--deep sync-hero">
+              <p class="sync-current" id="sync-current">等待任务状态…</p>
+              <div class="ef-meter" id="sync-overall" style="--ef-meter-p:0; --ef-meter-color:#BEDC32"></div>
+              <p class="sync-summary"><b class="ef-num" id="sync-summary">0%</b><span class="ef-num" id="sync-rate"></span></p>
+            </div>
+            <div class="sync-results" id="sync-results"></div>
+            <div class="sync-queue" id="sync-queue"></div>
+          </section>
+          <p class="note sync-empty">当前没有同步任务。选中来源后点「开始同步」。</p>
+        </div>
+        <div class="ef-scroll" id="sync-thumb"><i class="ef-scroll__thumb"></i></div>
+
+        <button class="ef-btn ef-btn--float ef-btn--sm ef-btn--dark" id="scan-button" type="button" data-ef-stay><i class="ef-btn__halo"></i><i class="ef-btn__lead"></i><span class="ef-btn__label">扫描来源</span></button>
+        <button class="ef-btn ef-btn--float ef-btn--sm ef-btn--dark" id="incremental-sync-button" type="button" disabled data-ef-stay><i class="ef-btn__halo"></i><i class="ef-btn__lead"></i><span class="ef-btn__label">更新已同步</span></button>
+        <i class="ef-vsep" id="sources-vsep"></i>
+        <button class="ef-btn ef-btn--float ef-btn--white ef-btn--bright" id="sync-button" type="button" disabled data-ef-stay><i class="ef-btn__halo"></i><i class="ef-btn__lead"></i><span class="ef-btn__label">开始同步</span><span class="ef-btn__disc"><i data-ef-icon="download"></i></span></button>
+      </section>
+
+      <!-- ── 设置 ─────────────────────────────────────────── -->
+      <section class="view" id="settings-view" aria-label="连接设置">
+        <h2 class="ef-heading" id="telegram-head"><span>Telegram 连接</span></h2>
+        <i class="tone-dot head-dot" id="auth-status-dot" data-tone="muted" title="登录状态"></i>
+        <div class="ef-viewport scroller field-list" id="telegram-scroll" data-bar="telegram-thumb">
+          <form class="settings-form" id="settings-form" autocomplete="off">
+            <div class="ef-glass ef-field"><span class="ef-field__label">API ID</span><div class="ef-field__ctl"><label class="ef-input"><input name="api_id" type="number" min="1" required placeholder="123456"></label></div></div>
+            <div class="ef-glass ef-field"><span class="ef-field__label">手机号</span><div class="ef-field__ctl"><label class="ef-input"><input name="phone" required autocomplete="tel" placeholder="+86"></label></div></div>
+            <div class="ef-glass ef-field"><span class="ef-field__label">API Hash</span><div class="ef-field__ctl"><label class="ef-input"><input name="api_hash" type="password" autocomplete="new-password" placeholder="留空保留已保存值"><i data-ef-icon="lock"></i></label></div></div>
+            <div class="ef-glass ef-field"><span class="ef-field__label">Clash 代理协议</span><div class="ef-field__ctl">
+              <input type="hidden" name="proxy_type" value="socks5">
+              <div class="ef-seg" data-input="proxy_type" role="group" aria-label="代理协议"><button class="ef-seg__opt" type="button" data-value="socks5" aria-pressed="true">SOCKS5</button><button class="ef-seg__opt" type="button" data-value="http" aria-pressed="false">HTTP CONNECT</button></div></div></div>
+            <div class="ef-glass ef-field"><span class="ef-field__label">代理主机</span><div class="ef-field__ctl"><label class="ef-input"><input name="proxy_host" required value="127.0.0.1"></label></div></div>
+            <div class="ef-glass ef-field"><span class="ef-field__label">代理端口</span><div class="ef-field__ctl"><label class="ef-input"><input name="proxy_port" type="number" min="1" max="65535" required value="7890"></label></div></div>
+            <div class="ef-glass ef-field"><span class="ef-field__label">代理用户名</span><div class="ef-field__ctl"><label class="ef-input"><input name="proxy_username" autocomplete="username"></label></div></div>
+            <div class="ef-glass ef-field"><span class="ef-field__label">代理密码</span><div class="ef-field__ctl"><label class="ef-input"><input name="proxy_password" type="password" autocomplete="current-password" placeholder="留空保留已保存值"><i data-ef-icon="lock"></i></label></div></div>
+            <div class="form-actions"><button class="ef-chip form-submit" type="submit" data-ef-stay>保存并发送验证码<i data-ef-icon="send"></i></button></div>
+          </form>
+          <form class="settings-form code-form" id="code-form" autocomplete="off">
+            <p class="list-cap">输入验证码<b id="code-form-state">请先发送验证码</b></p>
+            <div class="ef-glass ef-field"><span class="ef-field__label">验证码</span><div class="ef-field__ctl"><label class="ef-input"><input name="code" inputmode="numeric" autocomplete="one-time-code" required disabled placeholder="Telegram 验证码"></label></div></div>
+            <div class="ef-glass ef-field"><span class="ef-field__label">两步验证密码</span><div class="ef-field__ctl"><label class="ef-input"><input name="password" type="password" autocomplete="current-password" disabled placeholder="仅开启两步验证时填写"><i data-ef-icon="key"></i></label></div></div>
+            <div class="form-actions"><button class="ef-chip form-submit" type="submit" disabled data-ef-stay>完成登录<i data-ef-icon="check"></i></button></div>
+          </form>
+          <p class="note form-status" id="auth-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="ef-scroll" id="telegram-thumb"><i class="ef-scroll__thumb"></i></div>
+
+        <h2 class="ef-heading" id="model-head"><span>自然语言模型</span></h2>
+        <div class="ef-viewport scroller field-list" id="model-scroll" data-bar="model-thumb">
+          <form class="settings-form" id="model-settings-form" autocomplete="off">
+            <div class="ef-glass ef-field"><span class="ef-field__label">连接模式</span><div class="ef-field__ctl">
+              <input type="hidden" name="mode" value="disabled">
+              <div class="ef-seg" data-input="mode" role="group" aria-label="连接模式"><button class="ef-seg__opt" type="button" data-value="disabled" aria-pressed="true">关闭</button><button class="ef-seg__opt" type="button" data-value="local" aria-pressed="false">Local</button><button class="ef-seg__opt" type="button" data-value="cloud" aria-pressed="false">Cloud</button><button class="ef-seg__opt" type="button" data-value="hybrid" aria-pressed="false">Hybrid</button></div></div></div>
+            <div class="provider-fields" id="local-fields">
+              <p class="list-cap">Local<b>Ollama / OpenAI-compatible</b></p>
+              <div class="ef-glass ef-field"><span class="ef-field__label">地址</span><div class="ef-field__ctl"><label class="ef-input"><input name="local_base_url" value="http://127.0.0.1:11434" inputmode="url"></label></div></div>
+              <div class="ef-glass ef-field"><span class="ef-field__label">模型</span><div class="ef-field__ctl model-ctl">
+                <input type="hidden" name="local_model" value="">
+                <div class="ef-select model-select" data-input="local_model"><button class="ef-select__btn" type="button" aria-haspopup="listbox" aria-label="选择本地模型"><span>先获取模型列表</span></button><div class="ef-select__menu" role="listbox"></div></div>
+                <button class="ef-chip ef-chip--icon model-button" id="get-local-models" data-provider="local" type="button" title="获取模型" aria-label="获取模型" data-ef-stay><i data-ef-icon="refresh"></i></button></div></div>
+            </div>
+            <div class="provider-fields" id="cloud-fields">
+              <p class="list-cap">Cloud<b>OpenAI-compatible</b></p>
+              <div class="ef-glass ef-field"><span class="ef-field__label">地址</span><div class="ef-field__ctl"><label class="ef-input"><input name="cloud_base_url" placeholder="https://api.example.com/v1" inputmode="url"></label></div></div>
+              <div class="ef-glass ef-field"><span class="ef-field__label">模型</span><div class="ef-field__ctl model-ctl">
+                <input type="hidden" name="cloud_model" value="">
+                <div class="ef-select model-select" data-input="cloud_model"><button class="ef-select__btn" type="button" aria-haspopup="listbox" aria-label="选择云端模型"><span>先获取模型列表</span></button><div class="ef-select__menu" role="listbox"></div></div>
+                <button class="ef-chip ef-chip--icon model-button" id="get-cloud-models" data-provider="cloud" type="button" title="获取模型" aria-label="获取模型" data-ef-stay><i data-ef-icon="refresh"></i></button></div></div>
+              <div class="ef-glass ef-field"><span class="ef-field__label">API Key</span><div class="ef-field__ctl"><label class="ef-input"><input name="cloud_api_key" type="password" autocomplete="new-password" placeholder="留空保留已保存密钥"><i data-ef-icon="key"></i></label></div></div>
+            </div>
+            <div class="form-actions"><button class="ef-chip" id="test-model" type="button" data-ef-stay><span>测试连接</span><i data-ef-icon="wifi"></i></button><button class="ef-chip" type="submit" data-ef-stay>保存模型设置<i data-ef-icon="save"></i></button></div>
+          </form>
+          <p class="note form-status" id="model-status" role="status" aria-live="polite"></p>
+
+          <h2 class="ef-heading inline-heading"><span>广告筛选</span></h2>
+          <form class="settings-form" id="ad-filter-form">
+            <p class="list-cap">关键词命中与同频道重复内容只在搜索结果中隐藏，不会删除本地档案。</p>
+            <label class="ef-input ef-input--box area-box"><textarea id="ad-filter-keywords" rows="5" spellcheck="false" placeholder="每行一个关键词，例如：&#10;推广&#10;联系我&#10;example.com"></textarea></label>
+            <div class="form-actions"><button class="ef-chip" type="submit" data-ef-stay>保存广告规则<i data-ef-icon="save"></i></button></div>
+          </form>
+          <p class="note form-status" id="ad-filter-status" role="status" aria-live="polite"></p>
+
+          <h2 class="ef-heading inline-heading"><span>档案原则</span></h2>
+          <dl class="ef-glass ef-glass--deep policy">
+            <div><dt>内容</dt><dd>消息正文与元数据只留在本机。</dd></div>
+            <div><dt>媒体</dt><dd>同步保存可检索信息，不下载媒体文件。</dd></div>
+            <div><dt>跳转</dt><dd>每条消息保留 Telegram 原消息链接。</dd></div>
+          </dl>
+        </div>
+        <div class="ef-scroll" id="model-thumb"><i class="ef-scroll__thumb"></i></div>
+      </section>
+
+      <footer class="ef-foot">
+        <div class="ef-foot__net"><span class="foot-status" id="global-status" role="status" aria-live="polite" data-tone="neutral"><i class="tone-dot"></i><b id="global-status-text">准备就绪</b></span><span>本地保存 · 原消息可回跳</span><span class="ef-num">TELESCOPE / LOCAL ARCHIVE</span></div>
+      </footer>
     </main>
+
+    <!-- 消息详情：遮罩 + 浅色弹窗 -->
+    <div class="ef-scrim" id="message-scrim" data-state="closed"></div>
+    <section class="ef-dialog" id="message-dialog" data-state="closed" role="dialog" aria-modal="true" aria-labelledby="message-dialog-heading">
+      <header class="ef-dialog__head">
+        <i class="ef-ic ef-in dialog-ic" data-ef-icon="chat"></i>
+        <span class="ef-in" id="message-dialog-heading"><i>//</i>消息详情</span>
+        <button class="ef-x ef-in" id="close-dialog" type="button" aria-label="关闭消息详情" title="关闭 (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l7 7M21 3l-7 7M3 21l7-7M21 21l-7-7" stroke="currentColor" stroke-width="2.6" fill="none"/></svg></button>
+      </header>
+      <div class="ef-dialog__body"><div class="detail-scroll scroller" id="message-detail"></div></div>
+      <footer class="ef-dialog__foot" id="message-dialog-foot"></footer>
+    </section>
+
+    <!-- 一句话的确认 -->
+    <div class="ef-scrim ef-scrim--confirm" id="confirm-scrim" data-state="closed"></div>
+    <section class="ef-confirm" id="confirm" data-state="closed" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg">
+      <div class="ef-confirm__band">
+        <div class="ef-confirm__deco ef-dev"><i class="ef-confirm__strip"></i><i class="ef-confirm__tri"></i><i class="ef-confirm__micro"></i>
+          <i class="ef-confirm__mark"></i><i class="ef-confirm__code"></i><i class="ef-confirm__hatch"></i></div>
+        <p class="ef-confirm__msg"><span id="confirm-msg"></span><span class="ef-warn" id="confirm-warn" hidden></span></p>
+      </div>
+      <div class="ef-confirm__actions ef-dev">
+        <span class="ef-seat"><button class="ef-btn ef-btn--dark" id="confirm-no" type="button"><i class="ef-btn__lead"></i><span class="ef-btn__label">取消</span>
+          <span class="ef-btn__disc"><i data-ef-icon="close"></i></span></button></span>
+        <span class="ef-seat"><button class="ef-btn" id="confirm-yes" type="button"><i class="ef-btn__lead"></i><span class="ef-btn__label">确认</span>
+          <span class="ef-btn__disc"><i data-ef-icon="check"></i></span></button></span>
+      </div>
+    </section>
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <dialog id="message-dialog" aria-labelledby="message-dialog-heading"><div class="modal-header"><div><p class="section-code">MESSAGE / DETAIL</p><h2 id="message-dialog-heading">消息详情</h2></div><button class="icon-button" id="close-dialog" type="button" aria-label="关闭消息详情" title="关闭消息详情"><svg class="icon"><use href="#icon-close"></use></svg></button></div><div id="message-detail"></div></dialog>
-  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部"><svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"></use></svg></button>
-  <script src="/static/app.js?v=20261114-motion"></script>
-  <script src="/static/motion.js?v=20261114-motion"></script>
+  <script src="/static/endfield/endfield.js?v=20261206-ef"></script>
+  <script src="/static/endfield/endfield-icons.js?v=20261206-ef"></script>
+  <script src="/static/app.js?v=20261206-ef"></script>
+  <script src="/static/motion.js?v=20261206-ef"></script>
 </body>
 </html>

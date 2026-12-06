@@ -1,340 +1,107 @@
-/*
- * TeleScope motion layer.
- * Pure progressive enhancement: it only observes the DOM that app.js renders
- * and adds animation, progress visuals and keyboard conveniences. If this file
- * fails to load, the app keeps working with static styling.
- */
+/* TeleScope 的界面胶水：舞台缩放、自绘滚动条、鼠标滚轮的手感、同步速率、进页面的渐显。
+   业务逻辑都在 app.js；这里只管「看起来和摸起来」，缺了它页面照样能用（只是不缩放、滚动条不画）。 */
 (() => {
   'use strict';
 
-  const doc = document;
-  const root = doc.documentElement;
-  const $ = (selector, scope = doc) => scope.querySelector(selector);
-  const $$ = (selector, scope = doc) => [...scope.querySelectorAll(selector)];
-  const motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-  const reduced = () => Boolean(motionQuery && motionQuery.matches);
-  const nf = new Intl.NumberFormat('zh-CN');
-  const PHASE_PERIOD = 1600;
-  const phase = () => -(performance.now() % PHASE_PERIOD) + 'ms';
-  root.classList.add('motion-ready');
+  const stage = document.getElementById('stage');
+  const page = document.getElementById('page');
+  if (!stage || !page) return;
+  const raf = (callback) => window.requestAnimationFrame(callback);
+  const now = () => performance.now();
 
-  /* ---------- helpers ---------- */
-  function playOnce(element, className) {
-    element.classList.remove(className);
-    void element.offsetWidth;
-    element.classList.add(className);
-    const done = (event) => {
-      if (event.target !== element) return;
-      element.classList.remove(className);
-      element.removeEventListener('animationend', done);
-    };
-    element.addEventListener('animationend', done);
-  }
+  /* 整屏是固定 1920×1080 的舞台，整体缩放去适应窗口 */
+  const fit = () => stage.style.setProperty('--fit', String(Math.min(window.innerWidth / 1920, window.innerHeight / 1080)));
+  window.addEventListener('resize', fit);
+  fit();
 
-  const tweens = new WeakMap();
-  function tweenNumber(element, to, render) {
-    let tween = tweens.get(element);
-    if (!tween) { tween = { current: 0, raf: 0 }; tweens.set(element, tween); }
-    cancelAnimationFrame(tween.raf);
-    const from = tween.current;
-    if (reduced() || from === to) { tween.current = to; element.textContent = render(to); return; }
-    const duration = Math.min(1100, 380 + Math.log10(Math.abs(to - from) + 1) * 190);
-    const start = performance.now();
-    const step = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 4);
-      tween.current = from + (to - from) * eased;
-      element.textContent = render(Math.round(tween.current));
-      if (t < 1) tween.raf = requestAnimationFrame(step);
-      else tween.current = to;
-    };
-    tween.raf = requestAnimationFrame(step);
-  }
-  function resetTween(element) {
-    const tween = tweens.get(element);
-    if (tween) { cancelAnimationFrame(tween.raf); tween.current = 0; }
-  }
-
-  /* ---------- count-up numbers ---------- */
-  function watchCountUp(element) {
-    let written = null;
-    const sync = () => {
-      const text = element.textContent;
-      if (text === written) return;
-      const match = text.match(/\d[\d,]*/);
-      if (!match) { resetTween(element); written = null; return; }
-      const value = Number(match[0].replace(/,/g, ''));
-      if (!Number.isFinite(value)) return;
-      const prefix = text.slice(0, match.index);
-      const suffix = text.slice(match.index + match[0].length);
-      tweenNumber(element, value, (v) => { written = prefix + nf.format(v) + suffix; return written; });
-    };
-    new MutationObserver(sync).observe(element, { childList: true, characterData: true, subtree: true });
-    sync();
-  }
-  $$('[data-countup]').forEach(watchCountUp);
-
-  /* ---------- soft "text changed" feedback for status lines ---------- */
-  function watchTextBump(element) {
-    let last = element.textContent;
-    new MutationObserver(() => {
-      const text = element.textContent;
-      if (text === last) return;
-      last = text;
-      if (text && !reduced()) playOnce(element, 'text-bump');
-    }).observe(element, { childList: true, characterData: true, subtree: true });
-  }
-  ['#global-status-text', '#search-state', '#code-form-state', '#tag-analysis-state'].forEach((selector) => { const node = $(selector); if (node) watchTextBump(node); });
-  $$('.form-status, .status-copy').forEach(watchTextBump);
-
-  /* ---------- result cards: staggered entrance ---------- */
-  function watchCards(target) {
-    if (!target) return;
-    new MutationObserver((records) => {
-      if (reduced()) return;
-      let index = 0;
-      records.forEach((record) => record.addedNodes.forEach((node) => {
-        if (node.nodeType !== 1) return;
-        if (node.classList.contains('message-card')) {
-          node.style.setProperty('--i', String(Math.min(index, 10)));
-          index += 1;
-          playOnce(node, 'is-entering');
-        } else if (node.classList.contains('empty-state') || node.classList.contains('loading-state')) {
-          playOnce(node, 'is-entering');
-        }
-      }));
-    }).observe(target, { childList: true });
-  }
-  watchCards($('#results'));
-  watchCards($('#saved-results'));
-
-  // Fade images in once they actually arrive; show a shimmer until then.
-  doc.addEventListener('load', (event) => {
-    const target = event.target;
-    if (target && target.tagName === 'IMG' && target.closest('.message-preview')) target.classList.add('is-loaded');
-  }, true);
-
-  // Bookmark "pop" on press.
-  doc.addEventListener('click', (event) => {
-    const button = event.target.closest && event.target.closest('.bookmark-button');
-    if (button && !reduced()) playOnce(button, 'is-popping');
-  });
-
-  /* ---------- page title swap + compact glass bar ---------- */
-  const main = $('.app-main');
-  const pageTitle = $('#page-title');
-  const heading = $('.topbar-heading');
-  const miniBar = doc.createElement('div');
-  miniBar.className = 'mini-bar';
-  miniBar.innerHTML = '<button class="icon-button mini-menu" type="button" aria-label="打开导航" title="打开导航"><svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg></button><span class="mini-title"></span><span class="mini-sync" hidden><span class="mini-sync-dot"></span><span class="mini-sync-text"></span></span>';
-  main.prepend(miniBar);
-  const miniTitle = $('.mini-title', miniBar);
-  $('.mini-menu', miniBar).addEventListener('click', () => $('#rail-open')?.click());
-  miniBar.addEventListener('click', (event) => {
-    if (event.target.closest('button')) return;
-    window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
-  });
-  const syncTitle = () => { miniTitle.textContent = pageTitle.textContent; };
-  syncTitle();
-  new MutationObserver(() => { syncTitle(); if (!reduced()) playOnce(heading, 'swap'); })
-    .observe(pageTitle, { childList: true, characterData: true, subtree: true });
-
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      doc.body.classList.toggle('is-scrolled', !entry.isIntersecting && entry.boundingClientRect.top < 60);
-    }, { rootMargin: '-60px 0px 0px 0px', threshold: 0 }).observe(pageTitle);
-  }
-
-  const backToTop = $('#back-to-top');
-  let scrollQueued = false;
-  window.addEventListener('scroll', () => {
-    if (scrollQueued) return;
-    scrollQueued = true;
-    requestAnimationFrame(() => {
-      scrollQueued = false;
-      backToTop?.classList.toggle('is-visible', window.scrollY > window.innerHeight * 0.9);
-    });
-  }, { passive: true });
-  backToTop?.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
-    $('#query')?.focus({ preventScroll: true });
-  });
-
-  /* ---------- keyboard conveniences ---------- */
-  doc.addEventListener('keydown', (event) => {
-    const typing = event.target.closest && event.target.closest('input, textarea, select, [contenteditable="true"]');
-    const modK = (event.key === 'k' || event.key === 'K') && (event.ctrlKey || event.metaKey);
-    const slash = event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey;
-    if ((modK || slash) && !$('#message-dialog')?.open) {
-      event.preventDefault();
-      const nav = $('.nav-item[data-view="search"]');
-      if (nav && !nav.classList.contains('active')) nav.click();
-      const query = $('#query');
-      query.focus(); query.select();
-      return;
-    }
-    if (event.key === 'Escape') {
-      const menu = $('#channel-menu');
-      if (menu && !menu.classList.contains('hidden')) {
-        menu.classList.add('hidden');
-        $('#channel-picker').setAttribute('aria-expanded', 'false');
-        $('#channel-picker').focus();
-      }
-      doc.body.classList.remove('rail-open');
-    }
-  });
-  // Tapping the dimmed backdrop closes the mobile drawer.
-  doc.body.addEventListener('click', (event) => {
-    if (event.target === doc.body && doc.body.classList.contains('rail-open')) doc.body.classList.remove('rail-open');
-  });
-
-  /* ---------- sources: select all visible ---------- */
-  const dialogs = $('#dialogs');
-  const selectVisible = $('#select-visible-dialogs');
-  function syncSelectVisible() {
-    if (!dialogs || !selectVisible) return;
-    const boxes = $$('input[type="checkbox"]', dialogs);
-    selectVisible.hidden = !boxes.length;
-    selectVisible.textContent = boxes.length && boxes.every((box) => box.checked) ? '取消全选' : '全选当前';
-  }
-  if (dialogs && selectVisible) {
-    new MutationObserver(syncSelectVisible).observe(dialogs, { childList: true });
-    dialogs.addEventListener('change', syncSelectVisible);
-    selectVisible.addEventListener('click', () => {
-      const boxes = $$('input[type="checkbox"]', dialogs);
-      const next = !boxes.every((box) => box.checked);
-      boxes.forEach((box) => {
-        if (box.checked === next) return;
-        box.checked = next;
-        box.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      syncSelectVisible();
-    });
-    syncSelectVisible();
-  }
-
-  /* ---------- toast: bump when a new message replaces a visible one ---------- */
-  const toast = $('#toast');
-  if (toast) {
-    new MutationObserver((records) => {
-      const entering = records.some((record) => record.type === 'attributes' && String(record.oldValue || '').includes('hidden'));
-      if (!entering && !toast.classList.contains('hidden') && records.some((record) => record.type === 'childList') && !reduced()) playOnce(toast, 'bump');
-    }).observe(toast, { childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
-  }
-
-  /* ---------- sync progress: ring, meters, rate, nav badge ---------- */
-  const panel = $('#sync-progress');
-  const meterCache = new Map();
-  let rateSample = null;
-  let rate = 0;
-  let lastState = '';
-
-  function meterKey(progress) {
-    if (progress.id) return progress.id;
-    const row = progress.closest('.sync-row');
-    const siblings = row && row.parentElement ? [...row.parentElement.children] : [];
-    return 'row:' + siblings.indexOf(row) + ':' + (row?.querySelector('strong')?.textContent || '');
-  }
-  function meterState(progress) {
-    if (progress.id === 'sync-overall') return panel.dataset.state || '';
-    return progress.closest('.sync-row')?.querySelector('.sync-state')?.dataset.state || '';
-  }
-  function enhanceMeter(progress) {
-    const key = meterKey(progress);
-    let meter = progress.nextElementSibling;
-    let fill;
-    if (!meter || !meter.classList.contains('meter')) {
-      meter = doc.createElement('div');
-      meter.className = 'meter';
-      meter.setAttribute('aria-hidden', 'true');
-      fill = doc.createElement('span');
-      fill.className = 'meter-fill';
-      meter.append(fill);
-      meter.style.setProperty('--phase', phase());
-      progress.classList.add('meter-native');
-      progress.after(meter);
-      // Start from where the previous render left off so re-renders glide instead of jumping.
-      fill.style.transition = 'none';
-      fill.style.width = (meterCache.get(key) ?? 0) + '%';
-      void fill.offsetWidth;
-      fill.style.transition = '';
-    } else {
-      fill = meter.firstElementChild;
-    }
-    const value = Math.max(0, Math.min(100, Number(progress.value) || 0));
-    const state = meterState(progress);
-    meterCache.set(key, value);
-    meter.classList.toggle('is-running', state === 'running');
-    meter.classList.toggle('is-indeterminate', state === 'running' && value <= 0);
-    meter.classList.toggle('is-done', state === 'completed' || value >= 100);
-    meter.classList.toggle('is-failed', state === 'failed');
-    fill.style.width = value + '%';
-  }
-  function updateRate(processed, state) {
-    const label = $('#sync-rate');
-    if (!label) return;
-    const now = performance.now();
-    if (state !== 'running') { rateSample = null; rate = 0; label.textContent = ''; return; }
-    if (!rateSample || processed < rateSample.value) {
-      rateSample = { value: processed, time: now };
-    } else if (now - rateSample.time > 400) {
-      const instant = (processed - rateSample.value) / ((now - rateSample.time) / 1000);
-      rate = rate ? rate * 0.6 + instant * 0.4 : instant;
-      rateSample = { value: processed, time: now };
-    }
-    label.textContent = rate >= 0.5 ? '≈ ' + nf.format(Math.round(rate)) + ' 条/秒' : '';
-  }
-  function updateSync() {
-    const hidden = panel.classList.contains('hidden');
-    const state = panel.dataset.state || '';
-    const percent = Math.max(0, Math.min(100, Number(panel.dataset.percent) || 0));
-    const processed = Math.max(0, Number(panel.dataset.processed) || 0);
-    const active = !hidden && (state === 'running' || state === 'queued');
-    const indeterminate = active && percent <= 0;
-    panel.toggleAttribute('data-indeterminate', indeterminate);
-
-    const fill = $('#sync-ring-fill');
-    if (fill) fill.style.strokeDashoffset = indeterminate ? '' : String(100 - percent);
-    const ringLabel = $('#sync-ring-label');
-    if (ringLabel) tweenNumber(ringLabel, percent, (v) => v + '%');
-    const processedLabel = $('#sync-processed');
-    if (processedLabel) tweenNumber(processedLabel, processed, (v) => nf.format(v));
-    updateRate(processed, state);
-
-    $$('progress', panel).forEach(enhanceMeter);
-    $$('.sync-row:not([data-phased]), .sync-queue-row:not([data-phased])', panel).forEach((row) => {
-      row.style.setProperty('--phase', phase());
-      row.dataset.phased = '1';
-    });
-
-    if (lastState && lastState !== state && state === 'completed' && !reduced()) {
-      panel.toggleAttribute('data-celebrate', true);
-      setTimeout(() => panel.removeAttribute('data-celebrate'), 1800);
-    }
-    lastState = state;
-
-    const nav = $('.nav-item[data-view="sources"]');
-    if (nav) {
-      nav.classList.toggle('is-syncing', active);
-      nav.style.setProperty('--p', String(Math.max(percent, 12)));
-    }
-    const miniSync = $('.mini-sync', miniBar);
-    if (miniSync) {
-      miniSync.hidden = !active;
-      $('.mini-sync-text', miniSync).textContent = indeterminate ? '同步中' : '同步 ' + percent + '%';
-    }
-  }
-  if (panel) {
+  /* 会滚动的一栏：原生滚动，旁边的 .ef-scroll 由这里同步。滚不动的栏把滚动条藏起来。 */
+  function bindBar(view) {
+    const bar = document.getElementById(view.dataset.bar);
+    const thumb = bar && bar.querySelector('.ef-scroll__thumb');
+    if (!thumb) return null;
     let queued = false;
-    const queueSync = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => { queued = false; updateSync(); });
+    const draw = () => {
+      queued = false;
+      const track = bar.clientHeight;
+      const total = view.scrollHeight;
+      const visible = view.clientHeight;
+      const idle = !track || !visible || total <= visible + 1;
+      bar.classList.toggle('is-idle', idle);
+      if (idle) return;
+      const height = Math.max(36, Math.round(track * visible / total));
+      const top = Math.round((track - height) * Math.min(1, view.scrollTop / (total - visible)));
+      thumb.style.height = height + 'px';
+      thumb.style.transform = 'translateY(' + top + 'px)';
     };
-    const watched = new Set(['sync-results', 'sync-summary', 'sync-current', 'sync-queue']);
-    new MutationObserver((records) => {
-      if (records.some((record) => (record.type === 'attributes' ? record.target === panel : watched.has(record.target.id)))) queueSync();
-    }).observe(panel, { attributes: true, attributeFilter: ['class', 'data-state', 'data-percent', 'data-processed'], childList: true, subtree: true, characterData: true });
-    queueSync();
+    const schedule = () => { if (!queued) { queued = true; raf(draw); } };
+    view.addEventListener('scroll', schedule, { passive: true });
+    view.addEventListener('load', schedule, true);                     // 图片载入后内容变高
+    if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(view);   // 换页签时这一栏从隐藏变可见
+    new MutationObserver(schedule).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    schedule();
+    return schedule;
   }
+  document.querySelectorAll('.scroller[data-bar]').forEach(bindBar);
+
+  /* 鼠标滚轮一格：照 EF.wheel 的手感（350ms，前一半匀速、后一半匀减速）。一格的距离取 300 和半栏高里小的那个，
+     矮的栏一格不会翻过一整屏（这一点是自己定的）。触控板给的是细碎的像素增量，交给原生滚动。 */
+  const ease = (t) => (t < 0.5 ? t * 4 / 3 : 1 - (1 - t) * (1 - t) * 4 / 3);
+  function innerScrollable(target, view, direction) {
+    for (let node = target; node && node !== view; node = node.parentElement) {
+      if (node.scrollHeight <= node.clientHeight + 1) continue;
+      const overflow = getComputedStyle(node).overflowY;
+      if (overflow !== 'auto' && overflow !== 'scroll') continue;
+      const atEdge = direction > 0 ? node.scrollTop + node.clientHeight >= node.scrollHeight - 1 : node.scrollTop <= 0;
+      if (!atEdge) return true;
+    }
+    return false;
+  }
+  function smoothWheel(view) {
+    let from = 0, to = 0, start = 0, frame = 0;
+    const tick = (time) => {
+      const t = Math.min(1, (time - start) / 350);
+      view.scrollTop = from + (to - from) * ease(t);
+      frame = t < 1 ? raf(tick) : 0;
+    };
+    view.addEventListener('wheel', (event) => {
+      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || !event.deltaY) return;
+      const direction = Math.sign(event.deltaY);
+      if (innerScrollable(event.target, view, direction)) return;      // 开着的下拉、里层的滚动区先滚自己
+      const notch = event.deltaMode !== 0 || Math.abs(event.deltaY) >= 100;
+      if (!notch) { if (frame) { cancelAnimationFrame(frame); frame = 0; } return; }
+      const max = view.scrollHeight - view.clientHeight;
+      if (max <= 0) return;
+      const base = frame ? to : view.scrollTop;
+      const target = Math.max(0, Math.min(max, base + direction * Math.min(300, Math.round(view.clientHeight * 0.5))));
+      event.preventDefault();
+      event.stopPropagation();
+      if (target === base) return;
+      from = view.scrollTop; to = target; start = now();
+      if (!frame) frame = raf(tick);
+    }, { passive: false });
+  }
+  document.querySelectorAll('.scroller').forEach(smoothWheel);
+
+  /* 同步速率：盯着进度面板上的已处理条数，取最近十秒算每秒多少条 */
+  const panel = document.getElementById('sync-progress');
+  const rate = document.getElementById('sync-rate');
+  if (panel && rate) {
+    let samples = [];
+    new MutationObserver(() => {
+      const processed = Number(panel.dataset.processed || 0);
+      if (panel.dataset.state !== 'running') { samples = []; rate.textContent = ''; return; }
+      const time = now();
+      if (samples.length && processed < samples[samples.length - 1][1]) samples = [];
+      samples.push([time, processed]);
+      samples = samples.filter(([at]) => time - at <= 10000);
+      const [firstAt, firstCount] = samples[0];
+      const seconds = (time - firstAt) / 1000;
+      if (seconds < 1.5) return;
+      const perSecond = (processed - firstCount) / seconds;
+      rate.textContent = perSecond >= 1 ? '≈ ' + Math.round(perSecond).toLocaleString('zh-CN') + ' 条/秒' : '';
+    }).observe(panel, { attributes: true, attributeFilter: ['data-processed', 'data-state'] });
+  }
+
+  /* 进页面：硬切进来，所有东西一起 183ms 渐显（EF.pageIn） */
+  if (window.EF && typeof window.EF.pageIn === 'function') window.EF.pageIn(page);
 })();
