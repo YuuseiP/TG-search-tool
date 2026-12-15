@@ -6,8 +6,12 @@
   <meta name="theme-color" content="#0c0c0c">
   <title>TeleScope | 本地消息档案</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/endfield/endfield.css?v=20261206-ef">
+  <link rel="stylesheet" href="/static/endfield/endfield.css?v=20261206-ef" data-skin="endfield">
   <link rel="stylesheet" href="/static/style.css?v=20261206-ef">
+  <!-- 「基石」主题：平时停用，由 theme.js 按设置页里选的主题打开 -->
+  <link rel="stylesheet" href="/static/foundation/fd.css?v=20261211-fd" data-skin="foundation" disabled>
+  <link rel="stylesheet" href="/static/foundation/theme.css?v=20261211-fd" data-skin="foundation" disabled>
+  <script src="/static/theme.js?v=20261211-fd"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -252,6 +256,11 @@
           </form>
           <p class="note form-status" id="model-status" role="status" aria-live="polite"></p>
 
+          <h2 class="ef-heading inline-heading"><span>界面主题</span></h2>
+          <div class="ef-glass ef-field"><span class="ef-field__label">主题</span><div class="ef-field__ctl">
+            <div class="ef-seg" id="theme-picker" role="group" aria-label="界面主题"><button class="ef-seg__opt" type="button" data-theme-value="endfield" aria-pressed="true">终末地</button><button class="ef-seg__opt" type="button" data-theme-value="foundation-dark" aria-pressed="false">基石 · 暗场</button><button class="ef-seg__opt" type="button" data-theme-value="foundation-paper" aria-pressed="false">基石 · 纸场</button></div></div></div>
+          <p class="note form-status">只换外观，记在这台电脑的浏览器里。</p>
+
           <h2 class="ef-heading inline-heading"><span>广告筛选</span></h2>
           <form class="settings-form" id="ad-filter-form">
             <p class="list-cap">关键词命中与同频道重复内容只在搜索结果中隐藏，不会删除本地档案。</p>
@@ -307,6 +316,7 @@
 
   <script src="/static/endfield/endfield.js?v=20261206-ef"></script>
   <script src="/static/endfield/endfield-icons.js?v=20261206-ef"></script>
+  <script src="/static/foundation/fd.js?v=20261211-fd"></script>
   <script src="/static/app.js?v=20261206-ef"></script>
   <script src="/static/motion.js?v=20261206-ef"></script>
 </body>

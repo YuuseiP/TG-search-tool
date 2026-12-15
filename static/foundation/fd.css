@@ -1,0 +1,348 @@
+/* 「基石」风格 · endfield-foundation
+ * 《明日方舟：终末地》里「基石」阵营的平面语言：暗场 / 蓝版 / 纸场三个色场，实心的白和细线两档墨，
+ * 字形柱、徽记、基石文字、Y 形标，磨损的墨迹，长静短爆的动效。
+ * 色值量自官方特别映像「基石」的帧（括号里是帧号）；标「推」的是按规律推的。
+ */
+
+@property --fd-a { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --fd-v { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+:root {
+  /* ── 原色 ── */
+  --fd-void: #030615;        /* 最深的底（4321） */
+  --fd-night: #0D1329;       /* 暗场的天（3662） */
+  --fd-dusk: #171A2F;        /* 暗场里亮一档的面（3361） */
+  --fd-slate: #2E3351;       /* 暗场的中间调（5281） */
+  --fd-paper: #F8F5F4;       /* 字形柱的白（3361） */
+  --fd-paper-cool: #EEF1F4;  /* 纸场的底（2350 的白 #EEEEF1，往冷里收一点，推） */
+  --fd-sheet: #D0D9DF;       /* 蓝图纸受光面（2852） */
+  --fd-blue: #1D44DC;        /* 平涂的蓝（2910） */
+  --fd-blue-deep: #1933A3;   /* 蓝版压暗的一档（2350） */
+  --fd-blue-stage: #0A1789;  /* 舞台地面的深蓝（2401） */
+  --fd-blue-lit: #3871E7;    /* 受光的蓝、辉光（4381） */
+  --fd-blue-arc: #4A5FF9;    /* 最亮的电蓝（5281） */
+  --fd-ink-blue: #213691;    /* 蓝图的墨（2761） */
+  --fd-lav: #BFB6E3;         /* 白和蓝之间的薰衣草过渡光（961） */
+  --fd-mist: #A2AAD0;        /* 暗场里退后一档的字（841 的灰蓝提亮，推） */
+  --fd-red: #AF1A22;         /* 警报框（1681） */
+  --fd-brass: #9A7E5B;       /* 黄铜仪器（2641） */
+  --fd-brass-lit: #E0C890;
+  --fd-cyan: #369BB2;        /* 数据场（1506），只在转场里一闪 */
+  --fd-acid: #DFF61A;        /* 色散边缘的一点酸黄（3361），不当界面色 */
+  --fd-black: #05060C;       /* 压在白上的黑 */
+
+  /* ── 字 ── */
+  --fd-font-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;      /* 标题、字幕 */
+  --fd-font-sans: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; /* 正文、控件 */
+  --fd-font-latin: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;        /* 数字、编号、英文小标 */
+
+  /* ── 尺寸 ── */
+  --fd-hair: 1px;       /* 作图线 */
+  --fd-key: 1.5px;      /* 套版线 */
+  --fd-off: 6px;        /* 套版线错开的距离 */
+  --fd-h: 48px;         /* 控件高 */
+
+  /* ── 统一动效：长静短爆 ── */
+  --fd-ease-fade: cubic-bezier(.24, .12, .51, 1);
+  --fd-ease-move: cubic-bezier(.12, .4, .21, 1);
+  --fd-ease-soft: cubic-bezier(.38, .09, .66, 1);
+  --fd-ease-flick: linear(0, .7, .25, .05, .75, .95, .3, .05, .7, 1);
+  --fd-ease-stamp: steps(3, jump-none);   /* 盖印：分三步跳到位 */
+  --fd-t1: 100ms; --fd-t2: 133ms; --fd-t3: 200ms; --fd-t4: 333ms; --fd-t5: 500ms; --fd-t6: 750ms;
+  --fd-beat: 33ms; --fd-step: 17ms;
+  --fd-stamp: 67ms;     /* 盖印的一步（原作两帧） */
+  --fd-shift-s: 16px; --fd-shift-m: 32px; --fd-shift-l: 64px;
+}
+
+/* ── 色场：dark 暗场（默认）/ blue 蓝版 / paper 纸场 ──
+ * 角色变量：底、墨、压在实块上的反色、退后一档的字、线、淡线、强调、实块、实块上的字 */
+:root, [data-fd-field="dark"] {
+  --fd-bg: var(--fd-night); --fd-bg-2: var(--fd-void);
+  --fd-fg: var(--fd-paper); --fd-dim: var(--fd-mist);
+  --fd-line: rgba(248, 245, 244, .38); --fd-faint: rgba(248, 245, 244, .13);
+  --fd-accent: var(--fd-blue-lit);
+  --fd-solid: var(--fd-paper); --fd-on-solid: var(--fd-black);
+  --fd-panel: rgba(3, 6, 21, .74);
+  --fd-pillar-ink: var(--fd-paper); --fd-pillar-knock: var(--fd-black);
+  --fd-glow: 0 0 18px rgba(56, 113, 231, .55);
+  color-scheme: dark;
+}
+[data-fd-field="blue"] {
+  --fd-bg: var(--fd-blue); --fd-bg-2: var(--fd-blue-deep);
+  --fd-fg: #F2F2F5; --fd-dim: rgba(242, 242, 245, .78);
+  --fd-line: rgba(242, 242, 245, .55); --fd-faint: rgba(242, 242, 245, .2);
+  --fd-accent: #F2F2F5;
+  --fd-solid: #F2F2F5; --fd-on-solid: var(--fd-black);
+  --fd-panel: var(--fd-blue-deep);
+  --fd-pillar-ink: #F2F2F5; --fd-pillar-knock: var(--fd-black);
+  --fd-glow: none;
+  color-scheme: dark;
+}
+[data-fd-field="paper"] {
+  --fd-bg: var(--fd-paper-cool); --fd-bg-2: var(--fd-sheet);
+  --fd-fg: #0A0B14; --fd-dim: #474D6B;
+  --fd-line: rgba(10, 11, 20, .42); --fd-faint: rgba(10, 11, 20, .11);
+  --fd-accent: var(--fd-blue);
+  --fd-solid: var(--fd-blue); --fd-on-solid: var(--fd-paper);
+  --fd-panel: #FBFBFC;
+  --fd-pillar-ink: var(--fd-blue); --fd-pillar-knock: var(--fd-paper);
+  --fd-glow: none;
+  color-scheme: light;
+}
+
+.fd-root, .fd-root *, .fd-root *::before, .fd-root *::after { box-sizing: border-box; }
+.fd-root { background: var(--fd-bg); color: var(--fd-fg); font: 400 16px/1.7 var(--fd-font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.fd-root :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.fd-root :where(a) { color: inherit; }
+.fd-root ::selection { background: var(--fd-solid); color: var(--fd-on-solid); }
+.fd-a { opacity: var(--fd-a, 1); }
+
+/* 色场切换：新的一场从一个点往外铺开（FD.field） */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.fd-shock { position: fixed; z-index: 2147483000; width: 0; height: 0; pointer-events: none; }
+.fd-shock::before { content: ""; position: absolute; left: calc(var(--fd-shock-r) * -1); top: calc(var(--fd-shock-r) * -1); width: calc(var(--fd-shock-r) * 2); height: calc(var(--fd-shock-r) * 2);
+  border-radius: 50%; box-shadow: inset 0 0 0 3px #fff, inset 0 0 28px 6px rgba(120, 160, 255, .8); animation: fd-shock var(--fd-t5) var(--fd-ease-move) both; }
+@keyframes fd-shock { from { transform: scale(0); } to { transform: scale(1); } }
+
+/* ════════════════════════ 场景 ════════════════════════ */
+/* 一块有自己色场的画面。里面的东西绝对定位叠起来：星场 / 网格 → 光环 → 字形柱和图形 → 内容 */
+.fd-scene { position: relative; overflow: hidden; background: var(--fd-bg); color: var(--fd-fg); isolation: isolate; }
+[data-fd-field="dark"].fd-scene, :root:not([data-fd-field]) .fd-scene:not([data-fd-field]), :root[data-fd-field="dark"] .fd-scene:not([data-fd-field]) {
+  background: radial-gradient(120% 90% at 50% 0%, var(--fd-dusk) 0%, var(--fd-night) 42%, var(--fd-void) 100%); }
+.fd-scene > :where(.fd-stars, .fd-grid, .fd-halo, .fd-floor) { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.fd-stars__canvas, .fd-halo__canvas { display: block; width: 100%; height: 100%; }
+[data-fd-field="blue"] :where(.fd-stars, .fd-halo, .fd-floor), [data-fd-field="paper"] :where(.fd-stars, .fd-halo, .fd-floor),
+[data-fd-field="blue"]:where(.fd-stars, .fd-halo), [data-fd-field="paper"]:where(.fd-stars, .fd-halo) { visibility: hidden; }
+
+/* 制图网格：蓝版和纸场上的细格，四分之一处加粗 */
+.fd-grid { background-image: linear-gradient(var(--fd-faint) 1px, transparent 1px), linear-gradient(90deg, var(--fd-faint) 1px, transparent 1px), linear-gradient(var(--fd-faint) 1px, transparent 1px), linear-gradient(90deg, var(--fd-faint) 1px, transparent 1px);
+  background-size: 100% 28px, 28px 100%, 100% 140px, 140px 100%; }
+/* 地平线：暗场底部一片受光的冷白地面（3662、3185） */
+.fd-floor { top: auto; height: 24%; background: linear-gradient(180deg, rgba(120, 134, 170, 0) 0%, rgba(120, 134, 170, .55) 5%, #8D98B4 14%, #A9B2C8 46%, #6F7892 100%); }
+.fd-floor::before { content: ""; position: absolute; inset: -1px 0 auto; height: 2px; background: linear-gradient(90deg, transparent, #F2F6FF 30%, #F2F6FF 70%, transparent); box-shadow: 0 0 22px 4px rgba(120, 160, 255, .65); }
+/* 光柱：一道竖着的蓝白色光（4321 的光剑） */
+.fd-beam { position: absolute; width: 10px; margin-left: -5px; background: linear-gradient(180deg, rgba(190, 225, 255, 0), #D8EEFF 18%, #9FD0FF 70%, rgba(120, 170, 255, 0));
+  box-shadow: 0 0 14px 3px rgba(120, 190, 255, .9), 0 0 60px 18px rgba(56, 113, 231, .55), 0 0 160px 60px rgba(29, 68, 220, .35); border-radius: 5px; pointer-events: none; }
+/* 圆环 + 伴点（4321）：环按半径长出来，伴点由点长成实心 */
+.fd-ring { position: absolute; border: 7px solid var(--fd-fg); border-radius: 50%; aspect-ratio: 1; box-shadow: 0 0 0 1px transparent; }
+.fd-ring::before { content: ""; position: absolute; inset: -18px; border: 1px dashed var(--fd-line); border-radius: 50%; clip-path: polygon(50% 0, 100% 0, 100% 50%, 50% 50%); }
+.fd-ring::after { content: ""; position: absolute; left: 106%; top: 4%; width: 22%; aspect-ratio: 1; border-radius: 50%; background: var(--fd-fg); }
+.fd-ring.is-in { animation: fd-ring-grow var(--fd-t6) var(--fd-ease-move) both; }
+.fd-ring.is-in::after { animation: fd-dot-grow var(--fd-t4) var(--fd-ease-move) var(--fd-t6) both; }
+@keyframes fd-ring-grow { from { transform: scale(.02); } }
+@keyframes fd-dot-grow { from { transform: scale(0); } }
+/* 警报框：红色同心方框逐层内收（1681） */
+.fd-frames { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(90% 90% at 50% 50%, rgba(175, 26, 34, .16), transparent 70%); }
+.fd-frames > i { position: absolute; inset: calc(var(--i) * 9%) calc(var(--i) * 11%); border: 14px solid var(--fd-red); opacity: calc(1 - var(--i) * .13); animation: fd-frame-in var(--fd-t3) steps(2, jump-none) calc(var(--i) * var(--fd-stamp)) backwards; }
+.fd-frames > i:nth-child(1) { --i: 0; } .fd-frames > i:nth-child(2) { --i: 1; } .fd-frames > i:nth-child(3) { --i: 2; } .fd-frames > i:nth-child(4) { --i: 3; } .fd-frames > i:nth-child(5) { --i: 4; }
+@keyframes fd-frame-in { from { opacity: 0; transform: scale(1.12); } }
+
+/* ════════════════════════ 图形件 ════════════════════════ */
+/* 基石文字：高度 = 1em，颜色跟文字走。线头是方的，拐角是尖的 */
+.fd-script { display: inline-block; vertical-align: -.08em; overflow: visible; stroke-linecap: butt; stroke-linejoin: miter; }
+.fd-script-host { display: inline-flex; line-height: 1; }
+/* 记号：Y 形标、四芒星、十字、印章。1em 见方 */
+.fd-mark { display: inline-block; width: 1em; height: 1.1em; vertical-align: -.12em; overflow: visible; }
+.fd-mark--seal { height: 1.12em; }
+.fd-emblem { display: inline-block; width: 1em; height: 1em; overflow: visible; }
+/* 纯样式的 Y 形标（不用脚本）：四角的对位记号 */
+.fd-y { display: inline-block; width: 22px; height: 24px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 110'%3E%3Cpath d='M45 50h10v60h-10ZM57 33L100 13V24L57 44ZM57 49L100 29V40L57 60ZM43 33L0 13V24L43 44ZM43 49L0 29V40L43 60ZM50 26l5 7-5 7-5-7Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 110'%3E%3Cpath d='M45 50h10v60h-10ZM57 33L100 13V24L57 44ZM57 49L100 29V40L57 60ZM43 33L0 13V24L43 44ZM43 49L0 29V40L43 60ZM50 26l5 7-5 7-5-7Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* 对位记号阵：画面里按固定格点摆的四枚 Y 形标（3361 四角各一枚） */
+.fd-reg { position: absolute; inset: 0; pointer-events: none; color: var(--fd-fg); }
+.fd-reg > .fd-y { position: absolute; }
+.fd-reg > .fd-y:nth-child(1) { left: 21.4%; top: 13.6%; } .fd-reg > .fd-y:nth-child(2) { left: 55.2%; top: 13.6%; }
+.fd-reg > .fd-y:nth-child(3) { left: 21.4%; top: 79.4%; } .fd-reg > .fd-y:nth-child(4) { left: 55.2%; top: 79.4%; }
+/* 版面上的小件（2350）：实条、空框、斜切的大实块。散着摆，给大片平涂压节奏；位置和大小由页面给 */
+.fd-bar { position: absolute; height: 14px; background: var(--fd-fg); pointer-events: none; }
+.fd-box { position: absolute; border: var(--fd-key) solid var(--fd-fg); pointer-events: none; }
+.fd-wedge { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fd-solid) 93%, var(--fd-bg)) 0 2px, color-mix(in srgb, var(--fd-solid) 84%, var(--fd-bg)) 2px 3px); clip-path: polygon(0 0, 19% 0, 57% 71%, 72% 100%, 65% 100%, 43% 89%, 0 69%); }
+
+/* 字形柱：贯穿全高，上下出血。宽 = 高 × 440/1080 */
+.fd-pillar { position: relative; height: 100%; aspect-ratio: 440 / 1080; flex: none; pointer-events: none; }
+.fd-pillar__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fd-pillar.is-hidden > .fd-pillar__svg { visibility: hidden; }
+/* 显影：石影闪几下 → 一帧变实 → 徽记分步盖印 → 套版线、记号闪现 */
+.fd-pillar.is-revealing .fd-pillar__body { animation: fd-ghost 520ms steps(1, end) both; }
+.fd-pillar.is-revealing .fd-pillar__emblem { animation: fd-stamp-down var(--fd-t3) var(--fd-ease-stamp) 560ms both; }
+.fd-pillar.is-revealing .fd-pillar__key { animation: fd-flick var(--fd-t4) linear 760ms both; }
+.fd-pillar.is-revealing .fd-pillar__marks { animation: fd-flick var(--fd-t4) linear 860ms both; }
+@keyframes fd-ghost { 0% { opacity: 0; } 10% { opacity: .22; } 24% { opacity: .08; } 38% { opacity: .3; } 55% { opacity: .12; } 70% { opacity: .34; } 86% { opacity: .2; } 100% { opacity: 1; } }
+@keyframes fd-stamp-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes fd-flick { 0% { opacity: 0; } 20% { opacity: .8; } 35% { opacity: .1; } 55% { opacity: .9; } 70% { opacity: .3; } 100% { opacity: 1; } }
+
+/* 蓝图盘 */
+.fd-blueprint { color: var(--fd-accent); aspect-ratio: 1; }
+[data-fd-field="blue"] .fd-blueprint, [data-fd-field="blue"].fd-blueprint { color: var(--fd-fg); }
+.fd-blueprint__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fd-halo { min-height: 120px; }
+
+/* ════════════════════════ 字 ════════════════════════ */
+/* 大标题：宋体，字距放开。上面一行编号，下面一行基石文字或英文小标 */
+.fd-title { margin: 0; font: 700 44px/1.25 var(--fd-font-serif); letter-spacing: .06em; }
+.fd-title--xl { font-size: 72px; line-height: 1.15; }
+.fd-title--sm { font-size: 28px; }
+/* 编号和英文小标：全大写、加宽字距 */
+.fd-no { font: 600 13px/1 var(--fd-font-latin); letter-spacing: .22em; text-transform: uppercase; color: var(--fd-dim); font-variant-numeric: tabular-nums; }
+.fd-no > b { color: var(--fd-fg); font-weight: 600; }
+.fd-label { font: 500 12px/1.4 var(--fd-font-latin); letter-spacing: .16em; text-transform: uppercase; color: var(--fd-dim); }
+.fd-num { font-family: var(--fd-font-latin); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.fd-lead { font-size: 18px; line-height: 1.85; color: var(--fd-dim); max-width: 34em; }
+/* 字幕：底部正中的一行斜宋体（原作每句台词都是这个样子） */
+.fd-caption { font: 600 22px/1.5 var(--fd-font-serif); font-style: italic; letter-spacing: .14em; text-align: center; color: #F8F5F4; -webkit-text-stroke: 3px rgba(3, 6, 21, .62); paint-order: stroke fill; text-shadow: 0 0 12px rgba(3, 6, 21, .9); }
+[data-fd-field="paper"] .fd-caption:not(.fd-caption--live), [data-fd-field="paper"].fd-caption:not(.fd-caption--live) { color: var(--fd-fg); -webkit-text-stroke: 0; text-shadow: none; }
+.fd-caption--live { position: fixed; left: 50%; bottom: 7vh; z-index: 1000; transform: translateX(-50%); padding: 6px 20px; max-width: 86vw; background: rgba(3, 6, 21, .62); color: #F8F5F4; opacity: 0; pointer-events: none; }
+.fd-caption--live.is-in { opacity: 1; animation: fd-fade-in var(--fd-t3) var(--fd-ease-fade) both; }
+.fd-caption--live.is-out { animation: fd-fade-out var(--fd-t2) var(--fd-ease-soft) both; }
+@keyframes fd-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fd-fade-out { from { opacity: 1; } to { opacity: 0; } }
+/* 细线：左端一个小方点 */
+.fd-rule { position: relative; height: 1px; border: 0; margin: 24px 0; background: var(--fd-line); overflow: visible; }
+.fd-rule::before { content: ""; position: absolute; left: 0; top: -3px; width: 7px; height: 7px; background: var(--fd-fg); }
+
+/* ════════════════════════ 功能件 ════════════════════════ */
+/* ── 主按钮：一端方、一端圆的实块 + 错开的套版线把它托起来 ── */
+.fd-btn { position: relative; display: inline-flex; align-items: center; gap: 12px; height: var(--fd-h); padding: 0 30px 0 22px; border-radius: 0 999px 999px 0;
+  background: var(--fd-solid); color: var(--fd-on-solid); font: 600 16px/1 var(--fd-font-sans); letter-spacing: .1em; white-space: nowrap; text-decoration: none; user-select: none;
+  transition: background-color var(--fd-t1) var(--fd-ease-soft), color var(--fd-t1) var(--fd-ease-soft); }
+.fd-btn::after { content: ""; position: absolute; inset: 0; border: var(--fd-key) solid var(--fd-solid); border-radius: inherit; transform: translate(var(--fd-off), var(--fd-off)); pointer-events: none; transition: transform var(--fd-t1) steps(2, jump-none); }
+.fd-btn:hover::after { transform: translate(calc(var(--fd-off) * 1.8), calc(var(--fd-off) * 1.8)); }
+.fd-btn:active { background: transparent; color: var(--fd-fg); box-shadow: inset 0 0 0 var(--fd-key) var(--fd-solid); transition: none; }
+.fd-btn:active::after { transform: none; }
+.fd-btn:focus-visible { outline: var(--fd-key) solid var(--fd-fg); outline-offset: 11px; }
+.fd-btn:disabled, .fd-btn[aria-disabled="true"] { background: transparent; color: var(--fd-dim); box-shadow: inset 0 0 0 1px var(--fd-line); cursor: not-allowed; }
+.fd-btn:disabled::after, .fd-btn[aria-disabled="true"]::after { display: none; }
+.fd-btn--left { border-radius: 999px 0 0 999px; padding: 0 22px 0 30px; }
+.fd-btn--sm { --fd-h: 36px; --fd-off: 4px; padding: 0 20px 0 14px; font-size: 14px; }
+.fd-btn--ghost { background: transparent; color: var(--fd-fg); box-shadow: inset 0 0 0 var(--fd-key) var(--fd-fg); }
+.fd-btn--ghost::after { opacity: 0; }
+.fd-btn--ghost:hover { background: var(--fd-solid); color: var(--fd-on-solid); }
+.fd-btn--ghost:hover::after { opacity: 1; }
+.fd-btn--danger { --fd-solid: var(--fd-red); --fd-on-solid: #F8F5F4; }
+.fd-btn > .fd-script-host, .fd-btn > .fd-mark { font-size: 14px; opacity: .8; }
+
+/* ── 圆键：一圈细线；点亮时由环长成实心 ── */
+.fd-round { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; box-shadow: inset 0 0 0 var(--fd-key) var(--fd-fg); color: var(--fd-fg); font-size: 18px;
+  transition: background-color var(--fd-t1) var(--fd-ease-soft), color var(--fd-t1) var(--fd-ease-soft); }
+.fd-round:hover, .fd-round[aria-pressed="true"] { background: var(--fd-solid); color: var(--fd-on-solid); box-shadow: none; }
+.fd-round[aria-pressed="true"]::after { content: ""; position: absolute; right: -5px; top: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--fd-fg); }
+.fd-round:active { background: transparent; color: var(--fd-fg); box-shadow: inset 0 0 0 3px var(--fd-fg); }
+.fd-round:focus-visible { outline: var(--fd-key) solid var(--fd-fg); outline-offset: 5px; }
+
+/* ── 页签：选中的是一块拱形的实块（字形柱的拱），其余只有字 ── */
+.fd-tabs { display: flex; align-items: flex-end; gap: 4px; border-bottom: var(--fd-key) solid var(--fd-fg); }
+.fd-tab { position: relative; height: 44px; padding: 6px 22px 0; border-radius: 22px 22px 0 0; color: var(--fd-dim); font: 500 15px/1 var(--fd-font-sans); letter-spacing: .12em; white-space: nowrap;
+  transition: color var(--fd-t1) var(--fd-ease-soft); }
+.fd-tab:hover { color: var(--fd-fg); box-shadow: inset 0 0 0 1px var(--fd-line); }
+.fd-tab[aria-selected="true"] { background: var(--fd-solid); color: var(--fd-on-solid); box-shadow: none; font-weight: 600; }
+.fd-tab:focus-visible { outline: var(--fd-key) solid var(--fd-fg); outline-offset: 3px; }
+.fd-tab > .fd-num { margin-right: 8px; font-size: 12px; opacity: .7; }
+
+/* ── 列表行：编号 + 名字 + 行尾信息；当前这一条翻成实块 ── */
+.fd-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.fd-row { position: relative; display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 0 14px; min-height: 56px; padding: 8px 22px 8px 0; border-bottom: 1px solid var(--fd-faint); color: var(--fd-fg); text-align: left; cursor: pointer;
+  transition: background-color var(--fd-t1) var(--fd-ease-soft); }
+.fd-row__no { padding-left: 14px; font: 600 13px/1 var(--fd-font-latin); letter-spacing: .1em; color: var(--fd-dim); font-variant-numeric: tabular-nums; }
+.fd-row__name { font-size: 16px; font-weight: 500; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-row__sub { grid-column: 2; font-size: 13px; color: var(--fd-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-row__meta { grid-row: 1 / span 2; grid-column: 3; align-self: center; font: 500 12px/1 var(--fd-font-latin); letter-spacing: .12em; color: var(--fd-dim); }
+.fd-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--fd-fg); transition: width var(--fd-t1) steps(2, jump-none); }
+.fd-row:hover { background: var(--fd-faint); }
+.fd-row:hover::before { width: 5px; }
+.fd-row[aria-current="true"] { background: var(--fd-solid); color: var(--fd-on-solid); border-radius: 0 999px 999px 0; border-bottom-color: transparent; }
+.fd-row[aria-current="true"] :where(.fd-row__no, .fd-row__sub, .fd-row__meta) { color: inherit; opacity: .72; }
+.fd-row[aria-current="true"]::before { display: none; }
+.fd-row:focus-visible { outline: var(--fd-key) solid var(--fd-fg); outline-offset: -3px; }
+
+/* ── 板：盛东西的面。细线框 + 往右下错开的一圈淡线；头上一条编号和标题 ── */
+.fd-sheet { position: relative; background: var(--fd-panel); border: 1px solid var(--fd-line); color: var(--fd-fg); }
+.fd-sheet::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--fd-faint); transform: translate(8px, 8px); pointer-events: none; z-index: -1; }
+.fd-sheet__head { display: flex; align-items: baseline; gap: 14px; padding: 16px 22px 14px; border-bottom: 1px solid var(--fd-line); }
+.fd-sheet__title { margin: 0; font: 700 20px/1.3 var(--fd-font-serif); letter-spacing: .08em; }
+.fd-sheet__body { padding: 20px 22px 24px; }
+/* 实板：整块实色，上面的字取反。一屏一两块，给最要紧的内容 */
+.fd-sheet--solid { background: var(--fd-solid); color: var(--fd-on-solid); border-color: transparent; --fd-fg: var(--fd-on-solid); --fd-dim: color-mix(in srgb, var(--fd-on-solid) 68%, transparent); --fd-line: color-mix(in srgb, var(--fd-on-solid) 40%, transparent); --fd-faint: color-mix(in srgb, var(--fd-on-solid) 12%, transparent); }
+.fd-sheet--solid::after { border-color: var(--fd-solid); opacity: .6; }
+.fd-sheet--solid :where(.fd-btn, .fd-tab[aria-selected="true"], .fd-row[aria-current="true"]) { --fd-solid: var(--fd-on-solid); --fd-on-solid: var(--fd-bg); }
+
+/* ── 设置行、输入框 ── */
+.fd-field { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--fd-faint); }
+.fd-field__label { font-size: 16px; letter-spacing: .04em; }
+.fd-field__hint { display: block; font-size: 13px; color: var(--fd-dim); }
+.fd-input { width: 100%; height: 44px; padding: 0 2px; border: 0; border-bottom: var(--fd-key) solid var(--fd-fg); border-radius: 0; background: transparent; color: var(--fd-fg); font: 500 16px/1 var(--fd-font-sans); letter-spacing: .04em; outline: none; }
+.fd-input::placeholder { color: var(--fd-dim); opacity: .8; }
+.fd-input:focus { border-bottom-width: 4px; padding-bottom: 0; box-shadow: 0 var(--fd-off) 0 -1px var(--fd-bg), 0 calc(var(--fd-off) + .5px) 0 0 var(--fd-line); }
+
+/* ── 开关：关是一个小点，开是长成实心的圆 ── */
+.fd-switch { position: relative; display: inline-flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; }
+.fd-switch > input { position: absolute; opacity: 0; width: 56px; height: 28px; margin: 0; cursor: pointer; }
+.fd-switch > i { position: relative; flex: none; width: 56px; height: 28px; border-radius: 14px; box-shadow: inset 0 0 0 var(--fd-key) var(--fd-fg); }
+.fd-switch > i::before { content: ""; position: absolute; left: 10px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--fd-fg); transition: all var(--fd-t2) steps(3, jump-none); }
+.fd-switch > input:checked + i { background: var(--fd-solid); box-shadow: none; }
+.fd-switch > input:checked + i::before { left: 31px; top: 4px; width: 20px; height: 20px; background: var(--fd-on-solid); }
+.fd-switch > input:focus-visible + i { outline: var(--fd-key) solid var(--fd-fg); outline-offset: 4px; }
+
+/* ── 滑条：一条刻度线，走过的一段加粗；滑钮是空心的环 ── */
+.fd-range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; background:
+  linear-gradient(var(--fd-fg), var(--fd-fg)) 0 50% / calc(var(--fd-v) * 100%) 5px no-repeat,
+  linear-gradient(var(--fd-line), var(--fd-line)) 0 50% / 100% 1px no-repeat,
+  repeating-linear-gradient(90deg, var(--fd-line) 0 1px, transparent 1px 10%) 0 100% / calc(100% + 1px) 6px no-repeat; cursor: pointer; }
+.fd-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--fd-bg); box-shadow: inset 0 0 0 3px var(--fd-fg); }
+.fd-range::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--fd-bg); box-shadow: inset 0 0 0 3px var(--fd-fg); }
+.fd-range:active::-webkit-slider-thumb { background: var(--fd-fg); }
+.fd-range:focus-visible { outline: var(--fd-key) solid var(--fd-fg); outline-offset: 4px; }
+
+/* ── 进度：一排刻度，到了的变实；月相点是「几步里的第几步」 ── */
+.fd-meter { height: 14px; background: repeating-linear-gradient(90deg, var(--fd-line) 0 2px, transparent 2px 8px); position: relative; }
+.fd-meter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--fd-v) * 100%); background: repeating-linear-gradient(90deg, var(--fd-fg) 0 5px, transparent 5px 8px); }
+.fd-phase { display: inline-flex; gap: 8px; }
+.fd-phase > i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 var(--fd-key) var(--fd-fg); }
+.fd-phase > i.is-on { background: var(--fd-fg); }
+
+/* ── 小标签 ── */
+.fd-tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; box-shadow: inset 0 0 0 1px var(--fd-line); font: 600 11px/1 var(--fd-font-latin); letter-spacing: .16em; text-transform: uppercase; color: var(--fd-fg); white-space: nowrap; }
+.fd-tag--solid { background: var(--fd-solid); color: var(--fd-on-solid); box-shadow: none; border-radius: 0 12px 12px 0; padding-right: 14px; }
+.fd-tag--alarm { background: var(--fd-red); color: #F8F5F4; box-shadow: none; }
+
+/* ── 大数字读数 ── */
+.fd-stat { display: grid; gap: 6px; }
+.fd-stat__v { font: 600 56px/1 var(--fd-font-latin); letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.fd-stat__v > small { font-size: .4em; margin-left: 4px; letter-spacing: .1em; color: var(--fd-dim); }
+
+/* ── 导航条 ── */
+.fd-nav { display: flex; align-items: center; gap: 28px; height: 64px; padding: 0 32px; border-bottom: 1px solid var(--fd-line); }
+.fd-nav__brand { display: flex; align-items: center; gap: 12px; font: 700 18px/1 var(--fd-font-serif); letter-spacing: .2em; margin-right: auto; }
+.fd-nav__brand > .fd-mark { font-size: 30px; }
+.fd-nav__link { position: relative; padding: 6px 0; font-size: 15px; letter-spacing: .12em; color: var(--fd-dim); text-decoration: none; }
+.fd-nav__link:hover, .fd-nav__link[aria-current] { color: var(--fd-fg); }
+.fd-nav__link[aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: var(--fd-fg); }
+
+/* ── 弹窗：一张实板压在压暗的画面上；--alarm 换成红框 ── */
+.fd-dialog { width: min(560px, calc(100vw - 48px)); padding: 0; border: 0; background: var(--fd-paper); color: var(--fd-black); overflow: visible;
+  --fd-fg: var(--fd-black); --fd-dim: #474D6B; --fd-line: rgba(10, 11, 20, .42); --fd-faint: rgba(10, 11, 20, .11); --fd-solid: var(--fd-blue); --fd-on-solid: var(--fd-paper); --fd-bg: var(--fd-paper); }
+.fd-dialog::backdrop { background: rgba(3, 6, 21, .76); }
+.fd-dialog::after { content: ""; position: absolute; inset: 0; border: var(--fd-key) solid var(--fd-paper); transform: translate(10px, 10px); pointer-events: none; }
+.fd-dialog__head { display: flex; align-items: baseline; gap: 14px; padding: 22px 28px 16px; border-bottom: var(--fd-key) solid var(--fd-black); }
+.fd-dialog__title { margin: 0; font: 700 22px/1.3 var(--fd-font-serif); letter-spacing: .08em; }
+.fd-dialog__body { padding: 22px 28px; font-size: 16px; line-height: 1.8; }
+.fd-dialog__foot { display: flex; justify-content: flex-end; gap: 20px; padding: 8px 34px 30px 28px; }
+.fd-dialog--alarm { box-shadow: 0 0 0 14px var(--fd-red), 0 0 0 38px rgba(3, 6, 21, .9), 0 0 0 52px rgba(175, 26, 34, .7); }
+.fd-dialog--alarm::after { display: none; }
+.fd-dialog--alarm .fd-dialog__head { border-bottom-color: var(--fd-red); }
+
+/* ════════════════════════ 动效 ════════════════════════ */
+/* 盖印：内容换掉以后分步跳到位，不渐变 */
+.is-stamping { animation: fd-stamp-down var(--fd-t3) var(--fd-ease-stamp) both; }
+/* 滚到才出现：先闪一下，再往上落定（只给大段内容，小件不用） */
+.fd-rise { opacity: 0; }
+.fd-rise.is-in { opacity: 1; animation: fd-rise var(--fd-t5) var(--fd-ease-move) both; }
+@keyframes fd-rise { 0% { opacity: 0; transform: translateY(var(--fd-shift-m)); } 12% { opacity: .5; } 20% { opacity: .1; } 100% { opacity: 1; transform: none; } }
+/* 光的呼吸：给光环外面那一片柔光，周期很长 */
+.fd-breathe { animation: fd-breathe 5s ease-in-out infinite alternate; }
+@keyframes fd-breathe { from { opacity: .7; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-root *, .fd-root *::before, .fd-root *::after, .fd-shock::before { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .fd-rise { opacity: 1; }
+}
