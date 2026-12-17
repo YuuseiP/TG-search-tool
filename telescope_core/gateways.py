@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sqlite3
 from contextlib import closing, suppress
 from pathlib import Path
@@ -445,17 +446,180 @@ class RealTelegramGateway:
             network_logger().warning("telegram_media_resolve_failed type=%s", type(error).__name__)
             raise GatewayError(public_gateway_error(error)) from error
 
+    async def _refresh_media_handle(self, client: Any, item: Any) -> Any:
+        """Re-read one message after Telegram expired its file reference."""
+
+        channel_id = int(item.channel_id if hasattr(item, "channel_id") else item["channel_id"])
+        telegram_id = int(item.telegram_id if hasattr(item, "telegram_id") else item["telegram_id"])
+        index = int((item.index if hasattr(item, "index") else item.get("index")) or 0)
+        entity = await client.get_entity(channel_id)
+        message = await asyncio.wait_for(client.get_messages(entity, ids=telegram_id), timeout=30)
+        found = self._media_descriptors(message, channel_id) if message is not None else []
+        if index >= len(found):
+            raise GatewayError("The requested Telegram media is unavailable.")
+        handle = found[index]["handle"]
+        if hasattr(item, "handle"):
+            item.handle = handle
+        return handle
+
+    async def _open_senders(self, client: Any, dc_id: int, count: int) -> list[Any]:
+        """Open ``count`` extra MTProto connections to the file's DC.
+
+        Same DC: reuse the session's auth key. Other DC: export the
+        authorization once, import it on the first new connection and share
+        that connection's freshly generated key with the rest.
+        """
+
+        from telethon.network import MTProtoSender
+        from telethon.tl import functions
+        from telethon.tl.alltlobjects import LAYER
+
+        dc = await client._get_dc(dc_id)
+        same_dc = int(dc_id) == int(client.session.dc_id)
+        base = client._init_request
+
+        def init(query: Any) -> Any:
+            return functions.InvokeWithLayerRequest(LAYER, functions.InitConnectionRequest(
+                api_id=base.api_id, device_model=base.device_model, system_version=base.system_version,
+                app_version=base.app_version, system_lang_code=base.system_lang_code, lang_pack=base.lang_pack,
+                lang_code=base.lang_code, query=query, proxy=base.proxy, params=getattr(base, "params", None),
+            ))
+
+        async def open_one(auth_key: Any, query: Any) -> Any:
+            sender = MTProtoSender(auth_key, loggers=client._log, retries=2, delay=1)
+            try:
+                await asyncio.wait_for(sender.connect(client._connection(
+                    dc.ip_address, dc.port, dc.id, loggers=client._log, proxy=client._proxy,
+                    local_addr=getattr(client, "_local_addr", None),
+                )), timeout=30)
+                await asyncio.wait_for(sender.send(init(query)), timeout=30)
+                return sender
+            except BaseException:
+                with suppress(Exception):
+                    await sender.disconnect()
+                raise
+
+        if same_dc:
+            first_query = functions.help.GetConfigRequest()
+            first_key = client.session.auth_key
+        else:
+            exported = await client(functions.auth.ExportAuthorizationRequest(int(dc_id)))
+            first_query = functions.auth.ImportAuthorizationRequest(id=exported.id, bytes=exported.bytes)
+            first_key = None
+        first = await open_one(first_key, first_query)
+        results = await asyncio.gather(
+            *(open_one(first.auth_key, functions.help.GetConfigRequest()) for _ in range(max(0, count - 1))),
+            return_exceptions=True,
+        )
+        senders = [first] + [value for value in results if not isinstance(value, BaseException)]
+        failed = sum(1 for value in results if isinstance(value, BaseException))
+        network_logger().info("telegram_parallel_senders dc=%s same_dc=%s opened=%s failed=%s", dc_id, same_dc, len(senders), failed)
+        return senders
+
+    async def _parallel_document(
+        self, client: Any, document: Any, size: int, stream: Any, start: int, progress: Any, connections: int,
+    ) -> None:
+        from telethon import utils
+        from telethon.tl import functions
+
+        from .transfer import CHUNK_SIZE, parallel_fetch
+
+        dc_id, location = utils.get_input_location(document)
+        senders = await self._open_senders(client, int(dc_id or client.session.dc_id), connections)
+
+        def fetcher(sender: Any):
+            async def fetch(offset: int, limit: int) -> bytes:
+                result = await sender.send(functions.upload.GetFileRequest(
+                    location=location, offset=offset, limit=limit, precise=False, cdn_supported=False,
+                ))
+                return bytes(getattr(result, "bytes", b"") or b"")
+            return fetch
+
+        try:
+            await parallel_fetch([fetcher(sender) for sender in senders], size, stream, start=start, progress=progress, chunk=CHUNK_SIZE)
+        finally:
+            await asyncio.gather(*(sender.disconnect() for sender in senders), return_exceptions=True)
+
+    async def _single_document(self, client: Any, document: Any, size: int | None, stream: Any, start: int, progress: Any) -> None:
+        """One connection, resumable: Telethon's own iterator from ``start``."""
+
+        received = start
+        async for piece in client.iter_download(document, offset=start, request_size=512 * 1024, file_size=size):
+            stream.write(piece)
+            received += len(piece)
+            if progress is not None:
+                outcome = progress(received, size)
+                if hasattr(outcome, "__await__"):
+                    await outcome
+        stream.flush()
+
     async def download_media_item(
         self, config: dict[str, Any], item: Any, path: str, progress: Callable[..., Any] | None = None,
+        options: dict[str, Any] | None = None,
     ) -> str:
-        """Stream one resolved file into ``path``; the caller renames it when complete."""
+        """Write one resolved file into ``path`` (a ``.part`` file the caller renames).
 
+        Documents resume from an existing ``.part`` (rounded down to 1 MiB) and
+        use several connections in parallel; any failure falls back to one
+        connection continuing from the last contiguous byte written.
+        """
+
+        from .transfer import DEFAULT_CONNECTIONS, PARALLEL_MIN_SIZE, aligned_resume_offset
+
+        options = options or {}
+        connections = int(options.get("connections") or DEFAULT_CONNECTIONS)
         handle = item.handle if hasattr(item, "handle") else item["handle"]
+        size = item.size if hasattr(item, "size") else item.get("size")
         try:
+            from telethon.errors import FileReferenceExpiredError
+            from telethon.tl.types import Document
+
             client = await self._connect(config)
-            with open(path, "wb") as stream:
-                await client.download_media(handle, file=stream, progress_callback=progress)
-            return path
+            if not isinstance(handle, Document) or not size:
+                with open(path, "wb") as stream:
+                    try:
+                        await client.download_media(handle, file=stream, progress_callback=progress)
+                    except FileReferenceExpiredError:
+                        stream.seek(0)
+                        stream.truncate()
+                        handle = await self._refresh_media_handle(client, item)
+                        await client.download_media(handle, file=stream, progress_callback=progress)
+                return path
+
+            existing = os.path.getsize(path) if os.path.isfile(path) else 0
+            start = aligned_resume_offset(existing, int(size))
+            if start:
+                network_logger().info("telegram_media_resume bytes=%s of=%s", start, size)
+            with open(path, "r+b" if start else "wb") as stream:
+                stream.seek(start)
+                stream.truncate()
+                if start and progress is not None:
+                    outcome = progress(start, size)
+                    if hasattr(outcome, "__await__"):
+                        await outcome
+                refreshed = False
+                while True:
+                    position = stream.tell()
+                    try:
+                        if connections > 1 and int(size) - position >= PARALLEL_MIN_SIZE:
+                            try:
+                                await self._parallel_document(client, handle, int(size), stream, position, progress, connections)
+                                return path
+                            except FileReferenceExpiredError:
+                                raise
+                            except Exception as error:
+                                network_logger().warning(
+                                    "telegram_parallel_download_fallback reason=%s written=%s", type(error).__name__, stream.tell(),
+                                )
+                                stream.seek(stream.tell())
+                        position = stream.tell()
+                        await self._single_document(client, handle, int(size), stream, position, progress)
+                        return path
+                    except FileReferenceExpiredError:
+                        if refreshed:
+                            raise
+                        refreshed = True
+                        handle = await self._refresh_media_handle(client, item)
         except GatewayError:
             raise
         except Exception as error:

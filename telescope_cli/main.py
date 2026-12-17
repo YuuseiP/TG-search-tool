@@ -129,6 +129,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--out", "-o", required=True, help="target directory (created if missing)")
     sub.add_argument("--no-album", action="store_true", help="only the named messages, not their album siblings")
     sub.add_argument("--media", "-m", type=lambda value: _media_list(value, DOWNLOAD_MEDIA), default=[], help=f"keep only {','.join(DOWNLOAD_MEDIA)}")
+    sub.add_argument("--connections", type=int, default=8, help="parallel Telegram connections per file, 1-16 (default 8; 1 = sequential)")
+    sub.add_argument("--parallel-files", type=int, default=1, help="files downloaded at once, 1-3 (default 1); total connections are capped at 16")
     return parser
 
 
@@ -258,8 +260,13 @@ def cmd_download(backend: Any, args: argparse.Namespace, progress: Progress) -> 
         text, key = describe_download(snapshot)
         progress.update(text, key)
 
+    if not 1 <= args.connections <= 16:
+        raise CliError("--connections must be between 1 and 16.", 2)
+    if not 1 <= args.parallel_files <= 3:
+        raise CliError("--parallel-files must be between 1 and 3.", 2)
     job = backend.download(
         args.channel, args.telegram_ids, args.out, include_album=not args.no_album, media_types=args.media, on_progress=report,
+        connections=args.connections, parallel_files=args.parallel_files,
     )
     progress.done()
     rows = job.get("results", [])

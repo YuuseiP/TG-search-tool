@@ -78,6 +78,8 @@ class MediaDownloadIn(BaseModel):
     out_dir: str = Field(min_length=1, max_length=1000)
     include_album: bool = True
     media_types: list[Literal["image", "video", "document", "audio"]] = Field(default_factory=list)
+    connections: int = Field(default=8, ge=1, le=16)
+    parallel_files: int = Field(default=1, ge=1, le=3)
 
 
 class SearchGroupIn(BaseModel):

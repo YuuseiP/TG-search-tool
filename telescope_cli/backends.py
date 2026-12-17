@@ -183,11 +183,13 @@ class ApiBackend:
             time.sleep(POLL_INTERVAL)
 
     def download(self, reference: str, telegram_ids: list[int], out_dir: str, *, include_album: bool,
-                 media_types: list[str], on_progress: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+                 media_types: list[str], on_progress: Callable[[dict[str, Any]], None],
+                 connections: int = 8, parallel_files: int = 1) -> dict[str, Any]:
         channel = self.resolve_channel(reference)
         body = {
             "channel": str(channel["id"]), "telegram_ids": telegram_ids, "out_dir": out_dir,
             "include_album": include_album, "media_types": media_types,
+            "connections": connections, "parallel_files": parallel_files,
         }
         try:
             job = self._request("POST", "/api/media/download", json=body)
@@ -396,7 +398,8 @@ class LocalBackend:
         return self._with_service(action)
 
     def download(self, reference: str, telegram_ids: list[int], out_dir: str, *, include_album: bool,
-                 media_types: list[str], on_progress: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+                 media_types: list[str], on_progress: Callable[[dict[str, Any]], None],
+                 connections: int = 8, parallel_files: int = 1) -> dict[str, Any]:
         from telescope_core.media import DownloadJob, run_download
 
         self._guard_session()
@@ -413,6 +416,7 @@ class LocalBackend:
                 await run_download(
                     job, gateway, self.config(), include_album=include_album, media_types=media_types,
                     message_rows=self.ro.message_rows, on_progress=on_progress,
+                    connections=connections, parallel_files=parallel_files,
                 )
             finally:
                 close = getattr(gateway, "close", None)

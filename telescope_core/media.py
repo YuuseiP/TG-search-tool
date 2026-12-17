@@ -11,6 +11,8 @@ boundary is injected: a gateway must provide
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import json
 import mimetypes
 import os
@@ -22,6 +24,9 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from .storage import extract_tags, telegram_permalink
+from .transfer import DEFAULT_CONNECTIONS, connections_per_file
+
+MAX_PARALLEL_FILES = 3
 
 
 ProgressCallback = Callable[[dict[str, Any]], Any]
@@ -143,6 +148,7 @@ class DownloadJob:
     bytes_total: int = 0
     bytes_done: int = 0
     current: dict[str, Any] | None = None
+    active: list[dict[str, Any]] = field(default_factory=list)
     results: list[dict[str, Any]] = field(default_factory=list)
     error: str | None = None
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
@@ -165,11 +171,20 @@ class DownloadJob:
             "bytes_total": self.bytes_total,
             "bytes_done": self.bytes_done,
             "current": dict(self.current) if self.current else None,
+            "active": [dict(item) for item in self.active],
             "results": [dict(item) for item in self.results],
             "error": self.error,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
+
+
+def _accepts_options(method: Any) -> bool:
+    try:
+        parameters = inspect.signature(method).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(item.name == "options" or item.kind == inspect.Parameter.VAR_POSITIONAL for item in parameters)
 
 
 async def _maybe_await(value: Any) -> Any:
@@ -220,6 +235,8 @@ async def run_download(
     message_rows: Callable[[int, list[int]], dict[int, dict[str, Any]]] | None = None,
     on_progress: ProgressCallback | None = None,
     call: Callable[..., Awaitable[Any]] | None = None,
+    connections: int = DEFAULT_CONNECTIONS,
+    parallel_files: int = 1,
 ) -> DownloadJob:
     """Resolve and download every requested file; updates ``job`` in place."""
 
@@ -276,7 +293,17 @@ async def run_download(
     await report()
 
     completed_bytes = 0
-    for item in items:
+    active: dict[str, dict[str, Any]] = {}
+    per_file = connections_per_file(connections, parallel_files)
+    fetch_takes_options = _accepts_options(fetch)
+
+    def refresh_current() -> None:
+        job.current = dict(next(reversed(active.values()))) if active else None
+        job.active = [dict(value) for value in active.values()]
+        job.bytes_done = completed_bytes + sum(int(value.get("received") or 0) for value in active.values())
+
+    async def handle(item: MediaItem) -> None:
+        nonlocal completed_bytes
         name = media_file_name(
             job.channel_username, job.channel_id, item.telegram_id, item.file_name, item.mime_type,
             item.media_type, index=item.index, ext=item.ext,
@@ -287,7 +314,9 @@ async def run_download(
             "grouped_id": item.grouped_id, "file": str(path), "sidecar": str(path.with_suffix(path.suffix + ".json")),
             "size": item.size, "state": "running", "error": None,
         }
-        job.current = {"telegram_id": item.telegram_id, "file": name, "received": 0, "total": item.size}
+        partial = path.with_name(path.name + ".part")
+        active[name] = {"telegram_id": item.telegram_id, "file": name, "received": 0, "total": item.size}
+        refresh_current()
         await report()
         try:
             existing = path.stat().st_size if path.is_file() else None
@@ -295,37 +324,59 @@ async def run_download(
                 result["state"] = "skipped"
                 result["size"] = existing
             else:
-                partial = path.with_name(path.name + ".part")
+                resumed_from = partial.stat().st_size if partial.is_file() else 0
 
-                async def progress(received: int, total: int | None = None, *, _item: MediaItem = item) -> None:
-                    job.current = {"telegram_id": _item.telegram_id, "file": name, "received": int(received), "total": total or _item.size}
-                    job.bytes_done = completed_bytes + int(received)
+                async def progress(received: int, total: int | None = None) -> None:
+                    active[name] = {"telegram_id": item.telegram_id, "file": name, "received": int(received), "total": total or item.size}
+                    refresh_current()
                     await report()
 
-                await invoke(fetch, item, str(partial), progress)
+                args: tuple[Any, ...] = (item, str(partial), progress)
+                if fetch_takes_options:
+                    args = (*args, {"connections": per_file})
+                await invoke(fetch, *args)
                 if not partial.is_file():
                     raise RuntimeError("The Telegram download produced no file.")
+                if item.size is not None and partial.stat().st_size != item.size:
+                    raise RuntimeError(f"Downloaded {partial.stat().st_size} of {item.size} bytes; the .part file is kept for resuming.")
                 os.replace(partial, path)
                 result["state"] = "downloaded"
                 result["size"] = path.stat().st_size
+                if resumed_from:
+                    result["resumed_from"] = resumed_from
             sidecar_path = Path(result["sidecar"])
             _write_json(sidecar_path, _sidecar(item, job, path, rows.get(item.telegram_id), album_captions.get(item.grouped_id or "", "")))
         except Exception as error:  # one failed file must not stop the rest
+            # The .part file stays: the next attempt resumes from it.
             result["state"] = "failed"
             result["error"] = str(error) or type(error).__name__
-            with_part = path.with_name(path.name + ".part")
-            if with_part.exists():
-                try:
-                    with_part.unlink()
-                except OSError:
-                    pass
-        completed_bytes += int(result.get("size") or item.size or 0)
-        job.bytes_done = completed_bytes
+            if partial.is_file():
+                result["partial_bytes"] = partial.stat().st_size
+        active.pop(name, None)
+        completed_bytes += int(result.get("size") or item.size or 0) if result["state"] != "failed" else 0
         job.files_done += 1
         job.results.append(result)
+        refresh_current()
         await report()
 
+    gate = asyncio.Semaphore(max(1, min(int(parallel_files or 1), MAX_PARALLEL_FILES)))
+
+    async def guarded(item: MediaItem) -> None:
+        async with gate:
+            await handle(item)
+
+    await asyncio.gather(*(guarded(item) for item in items))
+    order = {(item.telegram_id, item.index): position for position, item in enumerate(items)}
+
+    def result_order(row: dict[str, Any]) -> int:
+        if row["state"] in {"not_found", "no_media", "filtered"}:
+            return -1
+        return order.get((row["telegram_id"], row.get("index", 0)), len(order))
+
+    job.results.sort(key=result_order)
+
     job.current = None
+    job.active = []
     failed = [item for item in job.results if item["state"] == "failed"]
     job.state = "failed" if failed and len(failed) == len(items) else "completed"
     if failed:

@@ -98,13 +98,13 @@ AI 设置保留 `local`、`cloud` 和 `hybrid` 模式。模型列表需要用户
 | `search` | `ts search "舔耳" -c @channel -m audio --from 2026-01-01 -n 100 --fields telegram_id,text,permalink` | 与界面相同的全文 + 筛选搜索，相册折叠成一条；`--tag`、`--sort`、`--offset`、`--include-hidden-ads` |
 | `messages` | `ts messages @channel -m audio,video --since-id 1200 -f jsonl` | 按 Telegram 消息 ID 顺序导出一个来源的全部消息（相册不折叠），字段含 `telegram_id`、`sent_at`、`media_type`、`tags`、`text`、`permalink` |
 | `tags` | `ts tags --filter 音声 --min-count 10` | 标签字典与计数 |
-| `download` | `ts download @channel 1234 1240 --out D:\media` | 下载指定消息的媒体（音频、视频、文件、图片），默认连同整个相册；`--no-album`、`--media audio,video` |
+| `download` | `ts download @channel 1234 1240 --out D:\media --connections 8 --parallel-files 2` | 下载指定消息的媒体（音频、视频、文件、图片），默认连同整个相册；`--no-album`、`--media audio,video` |
 
-`download` 的文件名只含 ASCII：`<频道用户名或 c<ID>>_<telegram_id>_<原文件名 slug>.<扩展名>`（一条消息有多个文件时 ID 后加 `-2`、`-3`），原文件名没有可用 ASCII 字符时用媒体类型代替。同目录写一份 `<文件名>.json`，记录原消息正文、相册说明、标签、时间、permalink 和原文件名。已存在且大小一致的文件会跳过；下载先写 `.part`，完成后再改名。服务在运行时下载由服务执行（异步任务，CLI 轮询进度）；在加入下载 API 之前启动的服务会返回退出码 `3` 并提示重启服务。
+`download` 的文件名只含 ASCII：`<频道用户名或 c<ID>>_<telegram_id>_<原文件名 slug>.<扩展名>`（一条消息有多个文件时 ID 后加 `-2`、`-3`），原文件名没有可用 ASCII 字符时用媒体类型代替。同目录写一份 `<文件名>.json`，记录原消息正文、相册说明、标签、时间、permalink 和原文件名。已存在且大小一致的文件会跳过；下载先写 `.part`，完成后再改名，失败或中断时保留 `.part`，下次从它的长度（向下对齐到 1 MiB）续传。文档类文件（音频、视频、文件）在 4 MiB 以上时按所在 DC 另开多条 MTProto 连接（`--connections`，默认 8，最多 16），每条按 1 MiB 偏移并行请求 `upload.getFile`，再按顺序写入；跨 DC 时导出并导入一次授权，FloodWait 会等待后重试，任一环节失败都退回单连接从已写位置继续。`--parallel-files`（1–3）可同时下多个文件，总连接数不超过 16。服务在运行时下载由服务执行（异步任务，CLI 轮询进度）；在加入下载 API 之前启动的服务会返回退出码 `3` 并提示重启服务。
 
 ## 测试
 
-测试只使用 `tempfile.TemporaryDirectory`、内存 ASGI 客户端和注入的假 Telegram/AI 网关，不访问本地运行数据、真实凭据或真实网络。测试覆盖迁移、扫描后选择同步、命令行双后端与媒体下载、全部历史、进度持久化、增量写入、链接、相册去重、删除级联、并发保护、收藏、FTS/组合筛选、标签白名单与放宽轨迹、配置、模型发现缓存、超时和混合回退，以及前端请求契约。
+测试只使用 `tempfile.TemporaryDirectory`、内存 ASGI 客户端和注入的假 Telegram/AI 网关，不访问本地运行数据、真实凭据或真实网络。测试覆盖迁移、扫描后选择同步、命令行双后端与媒体下载（并行分块、断点续传）、全部历史、进度持久化、增量写入、链接、相册去重、删除级联、并发保护、收藏、FTS/组合筛选、标签白名单与放宽轨迹、配置、模型发现缓存、超时和混合回退，以及前端请求契约。
 
 ```powershell
 py -m unittest discover -s tests -v

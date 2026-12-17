@@ -1146,7 +1146,8 @@ class TeleScopeService:
                     await run_download(
                         job, self.telegram, self._config(), include_album=payload.include_album,
                         media_types=list(payload.media_types), message_rows=self.store.message_rows,
-                        call=_call_optional_config,
+                        call=_call_optional_config, connections=payload.connections,
+                        parallel_files=payload.parallel_files,
                     )
                 except asyncio.CancelledError:
                     job.state = "failed"
