@@ -14,7 +14,8 @@ from typing import Any, Awaitable, Callable
 from uuid import uuid4
 
 from .gateways import GatewayError, RealTelegramGateway, public_gateway_error
-from .models import AiModelsIn, AiSearchIn, AiSettingsIn, AiTestIn, CodeIn, SearchGroupIn, SearchIn, SettingsIn, SyncIn, SyncJob
+from .media import DownloadJob, run_download
+from .models import AiModelsIn, AiSearchIn, AiSettingsIn, AiTestIn, CodeIn, MediaDownloadIn, SearchGroupIn, SearchIn, SettingsIn, SyncIn, SyncJob
 from .observability import network_logger, release_runtime_logging
 from .providers import HttpxAIGateway, ProviderError, normalize_endpoint
 from .storage import TAG_RE, Storage, normalize_tag
@@ -198,6 +199,9 @@ class TeleScopeService:
         self.ai = ai_gateway if ai_gateway is not None else HttpxAIGateway()
         self._ai_injected = ai_gateway is not None
         self._sync_tasks: dict[str, asyncio.Task[Any]] = {}
+        self._download_jobs: dict[str, DownloadJob] = {}
+        self._download_tasks: dict[str, asyncio.Task[Any]] = {}
+        self._download_lock = asyncio.Lock()
         self._model_cache: dict[tuple[str, str, str], tuple[float, list[str]]] = {}
         self._model_inflight: dict[tuple[str, str, str], asyncio.Task[list[str]]] = {}
         self._model_lock = asyncio.Lock()
@@ -230,6 +234,13 @@ class TeleScopeService:
             with suppress(asyncio.CancelledError, Exception):
                 await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), timeout=3)
         self._sync_tasks.clear()
+        download_tasks = list(self._download_tasks.values())
+        for task in download_tasks:
+            task.cancel()
+        if download_tasks:
+            with suppress(asyncio.CancelledError, Exception):
+                await asyncio.wait_for(asyncio.gather(*download_tasks, return_exceptions=True), timeout=3)
+        self._download_tasks.clear()
         model_tasks = list(self._model_inflight.values())
         self._model_inflight.clear()
         self._model_cache.clear()
@@ -1089,3 +1100,77 @@ class TeleScopeService:
         if not isinstance(raw, tuple) or len(raw) != 2 or not isinstance(raw[0], bytes) or not raw[0]:
             raise ApiError(502, "Telegram video thumbnail could not be read.")
         return raw
+
+    def resolve_channel(self, reference: str | int) -> dict[str, Any]:
+        channel = self.store.resolve_channel(reference)
+        if channel is None:
+            raise ApiError(404, "Source not found in the archive or the last scan.")
+        return channel
+
+    async def channel_messages(
+        self, reference: str, *, since_id: int = 0, until_id: int = 0, media_types: list[str] | None = None,
+        limit: int | None = None, newest_first: bool = False,
+    ) -> dict[str, Any]:
+        channel = self.resolve_channel(reference)
+        if not channel.get("indexed"):
+            raise ApiError(404, "Source has not been synced yet.")
+        items = await asyncio.to_thread(
+            self.store.export_messages, int(channel["id"]), since_id=since_id, until_id=until_id,
+            media_types=media_types or None, limit=limit, newest_first=newest_first,
+        )
+        return {"channel": channel, "items": items, "count": len(items)}
+
+    async def create_media_download(self, payload: MediaDownloadIn) -> dict[str, Any]:
+        """Start an explicit background download of named messages into ``out_dir``."""
+
+        if not getattr(self.telegram, "resolve_media", None) or not getattr(self.telegram, "download_media_item", None):
+            raise ApiError(503, "Telegram media downloads are not configured.")
+        out_dir = Path(payload.out_dir).expanduser()
+        if not out_dir.is_absolute():
+            raise ApiError(400, "out_dir must be an absolute path.")
+        channel = self.resolve_channel(payload.channel)
+        job = DownloadJob(
+            job_id=uuid4().hex, channel_id=int(channel["id"]), channel_title=str(channel.get("title") or channel["id"]),
+            channel_username=channel.get("username"), requested_ids=list(dict.fromkeys(payload.telegram_ids)),
+            out_dir=str(out_dir),
+        )
+        self._download_jobs[job.job_id] = job
+        # Keep a bounded history of finished jobs in memory only.
+        finished = [key for key, value in self._download_jobs.items() if value.state in {"completed", "failed"}]
+        for key in finished[:-50]:
+            self._download_jobs.pop(key, None)
+
+        async def runner() -> None:
+            async with self._download_lock:
+                try:
+                    await run_download(
+                        job, self.telegram, self._config(), include_album=payload.include_album,
+                        media_types=list(payload.media_types), message_rows=self.store.message_rows,
+                        call=_call_optional_config,
+                    )
+                except asyncio.CancelledError:
+                    job.state = "failed"
+                    job.error = "The download was cancelled."
+                    raise
+                except Exception as error:
+                    job.state = "failed"
+                    job.error = safe_error(error) if isinstance(error, (GatewayError, ApiError)) else (str(error) or "The download failed.")
+                    network_logger().warning("media_download_failed job_id=%s type=%s", job.job_id, type(error).__name__)
+                finally:
+                    job.current = None
+                    job.touch()
+
+        task = asyncio.create_task(runner())
+        self._download_tasks[job.job_id] = task
+        task.add_done_callback(lambda _: self._download_tasks.pop(job.job_id, None))
+        network_logger().info("media_download_scheduled job_id=%s channel_id=%s count=%s", job.job_id, job.channel_id, len(job.requested_ids))
+        return job.snapshot()
+
+    async def media_download_status(self, job_id: str) -> dict[str, Any]:
+        job = self._download_jobs.get(job_id)
+        if job is None:
+            raise ApiError(404, "Download job not found.")
+        return job.snapshot()
+
+    async def media_download_jobs(self) -> dict[str, Any]:
+        return {"items": [job.snapshot() for job in self._download_jobs.values()]}

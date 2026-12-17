@@ -7,11 +7,11 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .models import AiModelsIn, AiSearchIn, AiSettingsIn, AiTestIn, BookmarkIn, CodeIn, SearchGroupIn, SearchIn, SettingsIn, SyncIn
+from .models import AiModelsIn, AiSearchIn, AiSettingsIn, AiTestIn, BookmarkIn, CodeIn, MediaDownloadIn, SearchGroupIn, SearchIn, SettingsIn, SyncIn
 from .observability import configure_runtime_logging, network_logger
 from .services import ApiError, TeleScopeService
 from .storage import Storage
@@ -202,6 +202,29 @@ def create_app(data_dir: str | Path | None = None, telegram_gateway: Any = None,
     async def message_preview(request: Request, message_id: int) -> Response:
         content, media_type = await request.app.state.service.image_preview(message_id)
         return Response(content=content, media_type=media_type, headers={"Cache-Control": "no-store"})
+
+    @application.get("/api/channels/{channel}/messages")
+    async def channel_messages(
+        request: Request, channel: str, since_id: int = 0, until_id: int = 0,
+        media: list[str] = Query(default_factory=list), limit: int | None = Query(default=None, ge=1),
+        newest_first: bool = False,
+    ) -> dict[str, Any]:
+        media_types = [value for raw in media for value in raw.split(",") if value]
+        return await request.app.state.service.channel_messages(
+            channel, since_id=since_id, until_id=until_id, media_types=media_types, limit=limit, newest_first=newest_first,
+        )
+
+    @application.post("/api/media/download", status_code=202)
+    async def media_download(request: Request, payload: MediaDownloadIn) -> dict[str, Any]:
+        return await request.app.state.service.create_media_download(payload)
+
+    @application.get("/api/media/download")
+    async def media_downloads(request: Request) -> dict[str, Any]:
+        return await request.app.state.service.media_download_jobs()
+
+    @application.get("/api/media/download/{job_id}")
+    async def media_download_status(request: Request, job_id: str) -> dict[str, Any]:
+        return await request.app.state.service.media_download_status(job_id)
 
     @application.get("/api/messages/{message_id}/thumbnail")
     async def message_thumbnail(request: Request, message_id: int) -> Response:

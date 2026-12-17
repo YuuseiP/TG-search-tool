@@ -1082,6 +1082,87 @@ class Storage:
             raise KeyError(message_id)
         return dict(row)
 
+    def resolve_channel(self, reference: str | int) -> dict[str, Any] | None:
+        """Find an archived or scanned source by numeric id, @username or exact title."""
+
+        raw = str(reference).strip()
+        username = raw[1:] if raw.startswith("@") else raw
+        for prefix in ("https://t.me/", "http://t.me/", "t.me/"):
+            if username.casefold().startswith(prefix):
+                username = username[len(prefix):].split("/", 1)[0]
+        numeric = int(raw) if re.fullmatch(r"-?\d+", raw) else None
+        if numeric is not None and str(numeric).startswith("-100"):
+            numeric = int(str(numeric)[4:])
+        with self.transaction() as db:
+            for table in ("channels", "scanned_dialogs"):
+                columns = "id,title,username,kind"
+                row = None
+                if numeric is not None:
+                    row = db.execute(f"SELECT {columns} FROM {table} WHERE id=?", (abs(numeric),)).fetchone()
+                if row is None and username:
+                    row = db.execute(f"SELECT {columns} FROM {table} WHERE lower(username)=lower(?)", (username,)).fetchone()
+                if row is None and raw:
+                    row = db.execute(f"SELECT {columns} FROM {table} WHERE title=?", (raw,)).fetchone()
+                if row is not None:
+                    value = dict(row)
+                    value["indexed"] = table == "channels"
+                    return value
+        return None
+
+    def export_messages(
+        self,
+        channel_id: int,
+        *,
+        since_id: int = 0,
+        until_id: int = 0,
+        media_types: list[str] | None = None,
+        limit: int | None = None,
+        newest_first: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Return every archived message of one source in Telegram ID order (albums not collapsed)."""
+
+        where = ["m.channel_id=?"]
+        params: list[Any] = [int(channel_id)]
+        if since_id:
+            where.append("m.telegram_id>?")
+            params.append(int(since_id))
+        if until_id:
+            where.append("m.telegram_id<?")
+            params.append(int(until_id))
+        if media_types:
+            where.append(f"m.media_type IN ({','.join('?' for _ in media_types)})")
+            params.extend(media_types)
+        order = "DESC" if newest_first else "ASC"
+        sql = (
+            "SELECT m.id,m.channel_id,c.username AS channel_username,c.title AS channel_title,m.telegram_id,m.sent_at,"
+            "m.media_type,m.tags,m.text,m.album_text,m.grouped_id,m.permalink "
+            f"FROM messages m JOIN channels c ON c.id=m.channel_id WHERE {' AND '.join(where)} "
+            f"ORDER BY m.telegram_id {order}"
+        )
+        if limit:
+            sql += " LIMIT ?"
+            params.append(int(limit))
+        with self.transaction() as db:
+            rows = db.execute(sql, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def message_rows(self, channel_id: int, telegram_ids: list[int]) -> dict[int, dict[str, Any]]:
+        """Archived metadata for specific messages, keyed by Telegram ID."""
+
+        if not telegram_ids:
+            return {}
+        values: dict[int, dict[str, Any]] = {}
+        with self.transaction() as db:
+            for start in range(0, len(telegram_ids), 500):
+                chunk = [int(value) for value in telegram_ids[start:start + 500]]
+                rows = db.execute(
+                    "SELECT telegram_id,sent_at,text,album_text,tags,permalink,grouped_id,media_type FROM messages "
+                    f"WHERE channel_id=? AND telegram_id IN ({','.join('?' for _ in chunk)})",
+                    [int(channel_id), *chunk],
+                ).fetchall()
+                values.update({int(row["telegram_id"]): dict(row) for row in rows})
+        return values
+
     def delete_channel(self, channel_id: int) -> dict[str, Any]:
         with self.transaction() as db:
             channel = db.execute("SELECT id,title FROM channels WHERE id=?", (channel_id,)).fetchone()
@@ -1189,3 +1270,37 @@ class Storage:
                 "SELECT * FROM sync_jobs WHERE state='queued' ORDER BY created_at ASC, rowid ASC LIMIT 1"
             ).fetchone()
             return self._job_from_row(row) if row else None
+
+
+class ReadOnlyStorage(Storage):
+    """Open an existing archive with ``mode=ro``: no schema work, no writes.
+
+    The CLI uses this while no service is running, and as a fallback for
+    read-only routes that an older running service does not expose yet.
+    """
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(f"file:{self.db_path.as_posix()}?mode=ro", uri=True, timeout=10, check_same_thread=False)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA busy_timeout = 10000")
+        return db
+
+    def initialize(self) -> None:
+        if not self.db_path.is_file():
+            raise FileNotFoundError(f"No TeleScope archive at {self.db_path}")
+        self._initialized = True
+
+    def save_config(self, value: dict[str, Any]) -> None:  # pragma: no cover - guard
+        raise PermissionError("The archive is open read-only.")
+
+    def tag_dictionary(self) -> dict[str, Any]:
+        """Count tags from messages without rewriting the cached dictionary tables."""
+
+        with self.read_transaction() as db:
+            rows = self._tag_rows(db)
+        return {
+            "dictionary_version": self._dictionary_version(rows),
+            "tags": [tag for tag, _ in rows],
+            "items": [tag for tag, _ in rows],
+            "counts": dict(rows),
+        }

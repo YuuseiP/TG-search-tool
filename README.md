@@ -7,8 +7,8 @@ TeleScope 是一个本地优先的 Telegram 归档与检索工具。Telegram 消
 需要 Python 3.10+、支持 FTS5 的 SQLite、可访问 Telegram 的代理，以及自己的 Telegram API ID 和 API Hash（在 Telegram 开发者平台申请）。AI 标签搜索为可选功能，需要自行配置兼容的模型端点。
 
 ```powershell
-git clone https://github.com/YuuseiP/TG-search-tool.git
-cd TG-search-tool
+git clone https://github.com/YuuseiP/TeleScope.git
+cd TeleScope
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe entry.py
@@ -21,7 +21,8 @@ python -m venv .venv
 - `entry.py` 负责选择 `8000` 到 `8010` 之间可用的端口并启动服务。
 - `server.py` 提供本地 ASGI 服务。业务应用由 `app.create_app(...)` 创建，测试可以注入临时存储目录以及假 Telegram、假 AI 网关。启动器只有在 `/api/status` 实际返回成功后才会打开浏览器，不会把“端口正在监听”误判成服务已就绪。
 - SQLite 保存频道、消息、扫描结果、收藏和 `local_tags`。`message_search` 是消息正文和标签的 FTS5 索引。
-- 同一 Telegram 相册只显示一个代表消息；消息仍按 Telegram 消息 ID 增量更新，不下载媒体文件。
+- 同一 Telegram 相册只显示一个代表消息；消息仍按 Telegram 消息 ID 增量更新，同步时不下载媒体文件。媒体只在用户通过命令行 `ts download` 或 `POST /api/media/download` 点名具体消息时才下载到指定目录。
+- `telescope_cli/`（入口 `cli.py`，Windows 包装 `ts.cmd`）是给脚本和 agent 用的命令行，见下文「命令行（CLI）」。
 - Telegram 的新式 RichMessage 会将文本拆分为页面块，并把图片或文档放入独立资源列表。同步时会归并这些块中的正文、链接和标签，并根据富媒体类型写入图片、视频、音频或文件记录；后续收到的空占位响应不会覆盖已成功归档的内容。对于历史上已写入的空占位记录，可运行 repair_rich_messages.py --data-dir data 进行只增量回填。
 
 首次启动会在应用目录创建 `data/`，其中包含本地数据库、配置和 Telegram 会话文件。测试不会使用这个目录，而是为每个用例创建临时目录。
@@ -67,6 +68,8 @@ AI 设置保留 `local`、`cloud` 和 `hybrid` 模式。模型列表需要用户
 - `GET /api/sync`、`POST /api/sync`、`POST /api/sync/incremental`、`GET /api/sync/{job_id}`
 - `GET /api/tags`、`POST /api/search`、`POST /api/ai/search`
 - `POST /api/messages/{message_id}/bookmark`
+- `GET /api/channels/{channel}/messages`（按频道导出，`channel` 可为 ID 或用户名，参数 `since_id`、`until_id`、`media`、`limit`、`newest_first`）
+- `POST /api/media/download`、`GET /api/media/download`、`GET /api/media/download/{job_id}`（显式媒体下载任务，进度只保存在内存）
 - `GET/PUT /api/ai/settings`、`POST /api/ai/models`、`POST /api/ai/test`
 
 `/api/ai/index` 及其子路由不存在。AI 搜索不是索引任务，也不会产生摘要、剧情、向量或逐消息 AI 表。
@@ -79,9 +82,29 @@ AI 设置保留 `local`、`cloud` 和 `hybrid` 模式。模型列表需要用户
 
 运行日志位于 `data/runtime/network.log`。文件记录服务启动阶段、每个 API 请求的路径/状态/耗时、浏览器超时以及 Telegram 代理连接结果；日志不记录 API Hash、代理密码、验证码或模型密钥。日志单文件达到 2 MB 后自动轮转，保留最近 5 个文件。
 
+## 命令行（CLI）
+
+`ts.cmd`（Windows，默认用 `D:\Soft\miniconda3\envs\tg-history-search\python.exe`，可用环境变量 `TELESCOPE_PYTHON` 覆盖）或 `python cli.py` 提供一套给脚本和 agent 用的命令行。默认在 stdout 输出 UTF-8 JSON，`--format jsonl|table|tsv` 改为逐行输出；进度和错误只写 stderr。退出码：`0` 成功，`1` 失败，`2` 参数错误，`3` 服务问题（没在运行、需要重启、或服务占用 Telegram 会话），`4` 找不到频道或任务。
+
+后端自动选择（`--backend auto`）：`127.0.0.1:8000`—`8010` 上有 TeleScope 响应 `/api/status` 时走 HTTP API；没有时只读命令直接以 `mode=ro` 打开 `data/telescope.db`，`sync`、`download`、`dialogs --scan` 才用已保存的会话和 config 里的代理连接 Telegram。服务在运行时 CLI 绝不自己打开 `telegram.session`。`--url`、`--data-dir`、`--backend api|local` 可显式指定；`--data-dir` 指向另一个档案目录时直接用本地后端。
+
+| 命令 | 例子 | 说明 |
+|---|---|---|
+| `status` | `ts status` | 当前后端、登录状态、正在进行的同步任务 |
+| `dialogs` | `ts dialogs --filter asmr` | 上次扫描到的频道和群组；`--scan` 先重新扫描 |
+| `channels` | `ts channels -f table` | 已同步来源：条数、是否完整历史、最大消息 ID |
+| `sync` | `ts sync @channel --all --wait` | 同步消息（不下载媒体）；`--limit N`（默认 2000）、`--incremental`（不带来源时更新全部完整历史来源） |
+| `sync-status` | `ts sync-status <job_id>` | 单个任务进度；不带 ID 列出最近任务 |
+| `search` | `ts search "舔耳" -c @channel -m audio --from 2026-01-01 -n 100 --fields telegram_id,text,permalink` | 与界面相同的全文 + 筛选搜索，相册折叠成一条；`--tag`、`--sort`、`--offset`、`--include-hidden-ads` |
+| `messages` | `ts messages @channel -m audio,video --since-id 1200 -f jsonl` | 按 Telegram 消息 ID 顺序导出一个来源的全部消息（相册不折叠），字段含 `telegram_id`、`sent_at`、`media_type`、`tags`、`text`、`permalink` |
+| `tags` | `ts tags --filter 音声 --min-count 10` | 标签字典与计数 |
+| `download` | `ts download @channel 1234 1240 --out D:\media` | 下载指定消息的媒体（音频、视频、文件、图片），默认连同整个相册；`--no-album`、`--media audio,video` |
+
+`download` 的文件名只含 ASCII：`<频道用户名或 c<ID>>_<telegram_id>_<原文件名 slug>.<扩展名>`（一条消息有多个文件时 ID 后加 `-2`、`-3`），原文件名没有可用 ASCII 字符时用媒体类型代替。同目录写一份 `<文件名>.json`，记录原消息正文、相册说明、标签、时间、permalink 和原文件名。已存在且大小一致的文件会跳过；下载先写 `.part`，完成后再改名。服务在运行时下载由服务执行（异步任务，CLI 轮询进度）；在加入下载 API 之前启动的服务会返回退出码 `3` 并提示重启服务。
+
 ## 测试
 
-测试只使用 `tempfile.TemporaryDirectory`、内存 ASGI 客户端和注入的假 Telegram/AI 网关，不访问本地运行数据、真实凭据或真实网络。测试覆盖迁移、扫描后选择同步、全部历史、进度持久化、增量写入、链接、相册去重、删除级联、并发保护、收藏、FTS/组合筛选、标签白名单与放宽轨迹、配置、模型发现缓存、超时和混合回退，以及前端请求契约。
+测试只使用 `tempfile.TemporaryDirectory`、内存 ASGI 客户端和注入的假 Telegram/AI 网关，不访问本地运行数据、真实凭据或真实网络。测试覆盖迁移、扫描后选择同步、命令行双后端与媒体下载、全部历史、进度持久化、增量写入、链接、相册去重、删除级联、并发保护、收藏、FTS/组合筛选、标签白名单与放宽轨迹、配置、模型发现缓存、超时和混合回退，以及前端请求契约。
 
 ```powershell
 py -m unittest discover -s tests -v

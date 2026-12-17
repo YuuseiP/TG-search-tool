@@ -72,6 +72,14 @@ class BookmarkIn(BaseModel):
     bookmarked: bool
 
 
+class MediaDownloadIn(BaseModel):
+    channel: str = Field(min_length=1, max_length=200)
+    telegram_ids: list[int] = Field(min_length=1, max_length=500)
+    out_dir: str = Field(min_length=1, max_length=1000)
+    include_album: bool = True
+    media_types: list[Literal["image", "video", "document", "audio"]] = Field(default_factory=list)
+
+
 class SearchGroupIn(BaseModel):
     name: str = Field(min_length=1, max_length=48)
     channel_ids: list[int] = Field(min_length=1, max_length=500)

@@ -353,6 +353,115 @@ class RealTelegramGateway:
             network_logger().warning("telegram_thumbnail_failed type=%s", type(error).__name__)
             raise GatewayError(public_gateway_error(error)) from error
 
+    @staticmethod
+    def _media_descriptors(message: Any, channel_id: int) -> list[dict[str, Any]]:
+        """Describe the downloadable files of one message (never link previews)."""
+
+        from .storage import _document_media_type, _message_date, _rich_message_text
+
+        try:
+            from telethon.tl.custom.file import File
+            from telethon.tl.types import MessageMediaDocument, MessageMediaPhoto
+        except ImportError:  # pragma: no cover - telethon is a hard dependency
+            return []
+        text = str(getattr(message, "message", "") or "") or _rich_message_text(message)
+        grouped_id = getattr(message, "grouped_id", None)
+        base = {
+            "channel_id": int(channel_id),
+            "telegram_id": int(message.id),
+            "grouped_id": str(grouped_id) if grouped_id else None,
+            "text": text,
+            "sent_at": _message_date(getattr(message, "date", None)),
+        }
+        targets: list[tuple[Any, str]] = []
+        media = getattr(message, "media", None)
+        if isinstance(media, MessageMediaDocument) and getattr(media, "document", None) is not None:
+            targets.append((media.document, _document_media_type(media.document)))
+        elif isinstance(media, MessageMediaPhoto) and getattr(media, "photo", None) is not None:
+            targets.append((media.photo, "image"))
+        rich = getattr(message, "rich_message", None)
+        if not targets and rich is not None:
+            for photo in getattr(rich, "photos", None) or []:
+                targets.append((photo, "image"))
+            for document in getattr(rich, "documents", None) or []:
+                targets.append((document, _document_media_type(document)))
+        items: list[dict[str, Any]] = []
+        for index, (target, media_type) in enumerate(targets):
+            info = File(target)
+            name = info.name
+            if not name and media_type == "audio":
+                parts = [str(value) for value in (info.performer, info.title) if value]
+                name = " - ".join(parts) or None
+            items.append({
+                **base, "index": index, "media_type": media_type, "file_name": name,
+                "mime_type": info.mime_type, "ext": info.ext, "size": info.size, "handle": target,
+            })
+        return items
+
+    async def resolve_media(
+        self, config: dict[str, Any], channel_id: int, telegram_ids: list[int], include_album: bool = True,
+    ) -> dict[str, Any]:
+        """Look up the requested messages (and their album siblings) on Telegram."""
+
+        try:
+            client = await self._connect(config)
+            if not await client.is_user_authorized():
+                raise GatewayError("Telegram login is required.")
+            entity = await client.get_entity(int(channel_id))
+            requested = list(dict.fromkeys(int(value) for value in telegram_ids))
+            fetched = await asyncio.wait_for(client.get_messages(entity, ids=requested), timeout=60)
+            messages: dict[int, Any] = {}
+            missing: list[int] = []
+            for telegram_id, message in zip(requested, fetched or []):
+                if message is None or getattr(message, "id", None) is None:
+                    missing.append(telegram_id)
+                else:
+                    messages[int(message.id)] = message
+            groups = {getattr(message, "grouped_id", None) for message in messages.values()} - {None}
+            if include_album and groups:
+                # A Telegram album holds at most ten consecutive messages.
+                window = sorted({
+                    candidate for message in messages.values() if getattr(message, "grouped_id", None)
+                    for candidate in range(int(message.id) - 9, int(message.id) + 10) if candidate > 0
+                } - set(messages))
+                if window:
+                    siblings = await asyncio.wait_for(client.get_messages(entity, ids=window), timeout=60)
+                    for message in siblings or []:
+                        if message is not None and getattr(message, "grouped_id", None) in groups:
+                            messages[int(message.id)] = message
+            items: list[dict[str, Any]] = []
+            no_media: list[int] = []
+            for telegram_id in sorted(messages):
+                found = self._media_descriptors(messages[telegram_id], int(channel_id))
+                if found:
+                    items.extend(found)
+                elif telegram_id in requested:
+                    no_media.append(telegram_id)
+            network_logger().info("telegram_media_resolved channel_id=%s files=%s", channel_id, len(items))
+            return {"items": items, "missing": missing, "no_media": no_media}
+        except GatewayError:
+            raise
+        except Exception as error:
+            network_logger().warning("telegram_media_resolve_failed type=%s", type(error).__name__)
+            raise GatewayError(public_gateway_error(error)) from error
+
+    async def download_media_item(
+        self, config: dict[str, Any], item: Any, path: str, progress: Callable[..., Any] | None = None,
+    ) -> str:
+        """Stream one resolved file into ``path``; the caller renames it when complete."""
+
+        handle = item.handle if hasattr(item, "handle") else item["handle"]
+        try:
+            client = await self._connect(config)
+            with open(path, "wb") as stream:
+                await client.download_media(handle, file=stream, progress_callback=progress)
+            return path
+        except GatewayError:
+            raise
+        except Exception as error:
+            network_logger().warning("telegram_media_download_failed type=%s", type(error).__name__)
+            raise GatewayError(public_gateway_error(error)) from error
+
     async def sync(
         self,
         dialogs: list[dict[str, Any]],
