@@ -375,6 +375,59 @@ class BackendSelectionTests(unittest.TestCase):
         self.assertFalse(Path("D:/tmp/never").exists())
 
 
+class RuntimeLogIsolationTests(unittest.TestCase):
+    """Importing TeleScope (as every test module does) must not touch ./data/runtime."""
+
+    REAL_DATA = (Path(__file__).resolve().parents[1] / "data").resolve()
+
+    def _real_log_handlers(self) -> list[str]:
+        import logging
+
+        from telescope_core.observability import LOGGER_NAME
+
+        paths = [Path(getattr(handler, "baseFilename", "")).resolve() for handler in logging.getLogger(LOGGER_NAME).handlers]
+        return [str(path) for path in paths if self.REAL_DATA in path.parents]
+
+    def test_imports_create_no_default_app_and_no_real_log_handler(self) -> None:
+        import app as app_module
+        import telescope_core
+        import telescope_core.api as api_module
+
+        # By now unittest discovery has imported every test module.
+        self.assertIsNone(api_module._default_app)
+        self.assertIsNone(app_module._app)
+        self.assertNotIn("app", vars(telescope_core))
+        self.assertEqual(self._real_log_handlers(), [])
+
+    def test_server_entry_points_still_build_the_app_lazily(self) -> None:
+        import subprocess
+        import sys
+
+        root = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory(prefix="telescope-lazy-app-", dir=TEST_TMP_ROOT) as temp:
+            script = (
+                "import json, logging\n"
+                "import telescope_core, telescope_cli, app\n"
+                "from telescope_core.observability import LOGGER_NAME\n"
+                "before = [h.baseFilename for h in logging.getLogger(LOGGER_NAME).handlers]\n"
+                "import server\n"
+                "from uvicorn.importer import import_from_string\n"
+                "same = import_from_string('app:app') is server.app\n"
+                "after = [h.baseFilename for h in logging.getLogger(LOGGER_NAME).handlers]\n"
+                "print(json.dumps({'before': before, 'after': after, 'type': type(server.app).__name__, 'same': same}))\n"
+            )
+            env = {**__import__("os").environ, "TELESCOPE_DATA_DIR": temp}
+            completed = subprocess.run(
+                [sys.executable, "-c", script], cwd=root, env=env, capture_output=True, text=True, timeout=120,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            result = json.loads(completed.stdout.strip().splitlines()[-1])
+            self.assertEqual(result["before"], [])
+            self.assertEqual((result["type"], result["same"]), ("FastAPI", True))
+            self.assertEqual(len(result["after"]), 1)
+            self.assertEqual(Path(result["after"][0]).resolve(), (Path(temp) / "runtime" / "network.log").resolve())
+
+
 class ServiceApiTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.temp = TemporaryDirectory(prefix="telescope-cli-api-", dir=TEST_TMP_ROOT)
